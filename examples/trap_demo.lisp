@@ -11,11 +11,11 @@
           (if (= c 65)
               (do
                 (ei)
-                (while (= nested 0) (do))
+                (loop () (if (= nested 0) (recur) 0))
                 (out 1 62))
               (setq nested 1))))))
 
 (interrupt-handler on-input 0)
 
-(while (= eof 0) (do))
+(loop () (if (= eof 0) (recur) 0))
 (print-char 10)

@@ -3,11 +3,18 @@ from typing import Any
 from isa import (
     OP_ADC,
     OP_ADD,
+    OP_ADD_M,
+    OP_ADD_MM,
     OP_ADDI,
+    OP_ADDX,
+    OP_ADDXD,
     OP_AND,
+    OP_AND_M,
     OP_CALL,
     OP_CMP,
+    OP_CMP_M,
     OP_CMPI,
+    OP_CMPX,
     OP_DI,
     OP_DIV,
     OP_EI,
@@ -24,23 +31,46 @@ from isa import (
     OP_LD,
     OP_LD_IND,
     OP_LDI,
+    OP_LDX,
+    OP_LDXD,
+    OP_LOOP,
+    OP_MFSR,
     OP_MOD,
     OP_MOV,
+    OP_MTSR,
     OP_MUL,
+    OP_MUL_M,
     OP_NOP,
     OP_NOT,
     OP_OR,
+    OP_OR_M,
     OP_OUT,
     OP_POLY,
     OP_POP,
+    OP_POPALL,
     OP_PUSH,
+    OP_PUSHALL,
     OP_RET,
+    OP_SAR,
     OP_SBC,
+    OP_SHL,
+    OP_SHR,
     OP_ST,
     OP_ST_IND,
+    OP_STX,
+    OP_STXD,
     OP_SUB,
+    OP_SUB_M,
+    OP_SUB_MM,
     OP_SUBI,
     OP_XOR,
+    OP_XOR_M,
+    PORT_IN,
+    PORT_IN_STATUS,
+    PORT_OUT,
+    PORT_OUT_DEBUG,
+    SR_FLAGS,
+    SR_SP,
     WORD_BYTES,
     enc_i,
 )
@@ -48,10 +78,26 @@ from machine import (
     DMEM_SIZE,
     STACK_TOP,
     ProcessorError,
+    mem_alu_compute,
+    pack_flags,
     s32,
     trunc_div,
     trunc_mod,
+    unpack_flags,
 )
+
+MEM_ALU_OPS = {
+    OP_ADD_M,
+    OP_SUB_M,
+    OP_MUL_M,
+    OP_CMP_M,
+    OP_AND_M,
+    OP_OR_M,
+    OP_XOR_M,
+}
+INDEXED_R3 = {OP_LDX, OP_STX, OP_ADDX, OP_CMPX}
+INDEXED_DISP = {OP_LDXD, OP_STXD, OP_ADDXD}
+MEM_ALU_INDEXED = {OP_ADDX, OP_CMPX, OP_ADDXD}
 
 USES_RD = {
     OP_ADD,
@@ -73,7 +119,19 @@ USES_RD = {
     OP_ST_IND,
     OP_PUSH,
     OP_OUT,
-}
+    OP_STX,
+    OP_STXD,
+    OP_ADDX,
+    OP_CMPX,
+    OP_ADDXD,
+    OP_MTSR,
+    OP_LOOP,
+    OP_SHL,
+    OP_SHR,
+    OP_SAR,
+    OP_ADD_MM,
+    OP_SUB_MM,
+} | MEM_ALU_OPS
 USES_RS = {
     OP_ADD,
     OP_SUB,
@@ -89,7 +147,17 @@ USES_RS = {
     OP_MOV,
     OP_ST_IND,
     OP_LD_IND,
+    OP_LDX,
+    OP_STX,
+    OP_ADDX,
+    OP_CMPX,
+    OP_LDXD,
+    OP_STXD,
+    OP_ADDXD,
+    OP_ADD_MM,
+    OP_SUB_MM,
 }
+USES_RT = {OP_LDX, OP_STX, OP_ADDX, OP_CMPX}
 WRITES_RD = {
     OP_LDI,
     OP_LD,
@@ -111,7 +179,17 @@ WRITES_RD = {
     OP_POP,
     OP_IN,
     OP_POLY,
-}
+    OP_LDX,
+    OP_LDXD,
+    OP_ADDX,
+    OP_ADDXD,
+    OP_SHL,
+    OP_SHR,
+    OP_SAR,
+    OP_LOOP,
+    OP_MFSR,
+} | MEM_ALU_OPS
+
 CONTROL_FLOW = {
     OP_JMP,
     OP_JZ,
@@ -149,12 +227,14 @@ class PipelineProcessor:
 
         self.poly_fetch: dict[str, Any] | None = None
         self.poly_busy: int = 0
+        self.block_busy: int = 0
 
         self.intr_enabled: bool = False
         self.intr_pending: bool = False
         self.ctx_stack: list[tuple[int, dict[str, int], bool]] = []
         self.port_in: int | None = None
         self.port_valid: bool = False
+        self.debug_output: str = ""
         self.input_overrun: int = 0
         self.schedule: list[tuple[int, int]] = []
         self.schedule_pos: int = 0
@@ -209,6 +289,28 @@ class PipelineProcessor:
         self.port_valid = True
         self.intr_pending = True
 
+    def port_read(self, port: int) -> int:
+        if port == PORT_IN:
+            if self.port_valid and self.port_in is not None:
+                value = self.port_in
+                self.port_valid = False
+                return value
+            return -1
+        if port == PORT_IN_STATUS:
+            return 1 if self.port_valid else 0
+        return -1
+
+    def port_write(self, port: int, value: int) -> None:
+        ch = chr(value & 0xFF)
+        if port == PORT_OUT:
+            self.output += ch
+        elif port == PORT_OUT_DEBUG:
+            self.debug_output += ch
+        else:
+            raise ProcessorError(
+                f"запись в несуществующий порт {port} (PC=0x{self.pc:04X})"
+            )
+
     def check_schedule(self) -> None:
         while (
             self.schedule_pos < len(self.schedule)
@@ -219,10 +321,16 @@ class PipelineProcessor:
             self.deliver_input(value)
 
     def poly_in_flight(self) -> bool:
-        if self.poly_fetch is not None or self.poly_busy > 0:
+        if self.poly_fetch is not None or self.poly_busy > 0 or self.block_busy > 0:
             return True
         for stage in (self.if_id, self.id_ex, self.ex_mem, self.mem_wb):
-            if stage is not None and stage.get("op") == OP_POLY:
+            if stage is not None and stage.get("op") in (
+                OP_POLY,
+                OP_PUSHALL,
+                OP_POPALL,
+                OP_ADD_MM,
+                OP_SUB_MM,
+            ):
                 return True
         return False
 
@@ -252,7 +360,14 @@ class PipelineProcessor:
     def stage_wb(self) -> None:
         wb = self.mem_wb
         self.mem_wb = None
-        if wb is None or wb["wb"] is None:
+        if wb is None:
+            return
+        multi = wb.get("multi_wb")
+        if multi:
+            for reg, value in multi:
+                self.regs[reg] = value & 0xFFFFFFFF
+            return
+        if wb["wb"] is None:
             return
         self.regs[wb["wb"]] = wb["value"] & 0xFFFFFFFF
 
@@ -263,11 +378,35 @@ class PipelineProcessor:
             return
         value = mem["value"]
         wb = mem["wb"]
-        if mem["is_load"]:
+        alu_op = mem.get("mem_alu")
+        mm_op = mem.get("mem_alu_mm")
+        if mm_op is not None:
+            left = self.mem_read(mem["mem_addr"])
+            right = self.mem_read(mem["mem_addr2"])
+            compute = OP_ADD_M if mm_op == OP_ADD_MM else OP_SUB_M
+            value, _, sets, carry = mem_alu_compute(compute, left, right)
+            if sets:
+                self.set_flags(value, carry)
+            self.mem_write(mem["mem_addr"], value)
+            wb = None
+        elif alu_op is not None:
+            operand = self.mem_read(mem["mem_addr"])
+            value, write, sets, carry = mem_alu_compute(alu_op, mem["alu_va"], operand)
+            if sets:
+                self.set_flags(value, carry)
+            if not write:
+                wb = None
+        elif mem["is_load"]:
             value = self.mem_read(mem["mem_addr"])
         elif mem["is_store"]:
             self.mem_write(mem["mem_addr"], mem["store_val"])
-        self.mem_wb = {"pc": mem["pc"], "op": mem["op"], "wb": wb, "value": value}
+        self.mem_wb = {
+            "pc": mem["pc"],
+            "op": mem["op"],
+            "wb": wb,
+            "value": value,
+            "multi_wb": mem.get("multi_wb"),
+        }
 
     def forward(self, reg: int, fallback: int) -> int:
         em = self.ex_mem
@@ -287,6 +426,7 @@ class PipelineProcessor:
         rd = ex["rd"]
         va = self.forward(rd, self.regs[rd]) if op in USES_RD else 0
         vb = self.forward(ex["rs"], self.regs[ex["rs"]]) if op in USES_RS else 0
+        vc = self.forward(ex["rt"], self.regs[ex["rt"]]) if op in USES_RT else 0
         imm = ex["imm"]
 
         out = {
@@ -298,6 +438,11 @@ class PipelineProcessor:
             "mem_addr": 0,
             "is_load": False,
             "is_store": False,
+            "mem_alu": None,
+            "mem_alu_mm": None,
+            "mem_addr2": 0,
+            "alu_va": 0,
+            "multi_wb": None,
         }
 
         if op == OP_HALT:
@@ -330,6 +475,99 @@ class PipelineProcessor:
             out["is_store"] = True
             out["mem_addr"] = va
             out["store_val"] = vb
+
+        elif op == OP_LDX:
+            out["wb"] = rd
+            out["is_load"] = True
+            out["mem_addr"] = vb + vc
+
+        elif op == OP_LDXD:
+            out["wb"] = rd
+            out["is_load"] = True
+            out["mem_addr"] = vb + ex["disp"]
+
+        elif op == OP_STX:
+            out["is_store"] = True
+            out["mem_addr"] = vb + vc
+            out["store_val"] = va
+
+        elif op == OP_STXD:
+            out["is_store"] = True
+            out["mem_addr"] = vb + ex["disp"]
+            out["store_val"] = va
+
+        elif op in (OP_ADDX, OP_CMPX, OP_ADDXD):
+            out["wb"] = None if op == OP_CMPX else rd
+            out["is_load"] = True
+            out["mem_alu"] = OP_CMP_M if op == OP_CMPX else OP_ADD_M
+            out["mem_addr"] = vb + (ex["disp"] if op == OP_ADDXD else vc)
+            out["alu_va"] = va
+
+        elif op in MEM_ALU_OPS:
+            out["wb"] = None if op == OP_CMP_M else rd
+            out["is_load"] = True
+            out["mem_alu"] = op
+            out["mem_addr"] = ex["addr"]
+            out["alu_va"] = va
+
+        elif op in (OP_ADD_MM, OP_SUB_MM):
+            out["mem_alu_mm"] = op
+            out["mem_addr"] = va
+            out["mem_addr2"] = vb
+            self.block_busy = 2
+
+        elif op == OP_SHL:
+            out["wb"] = rd
+            out["value"] = (va << (imm & 31)) & 0xFFFFFFFF
+            self.set_flags(out["value"], False)
+
+        elif op == OP_SHR:
+            out["wb"] = rd
+            out["value"] = (va & 0xFFFFFFFF) >> (imm & 31)
+            self.set_flags(out["value"], False)
+
+        elif op == OP_SAR:
+            out["wb"] = rd
+            out["value"] = (s32(va) >> (imm & 31)) & 0xFFFFFFFF
+            self.set_flags(out["value"], False)
+
+        elif op == OP_LOOP:
+            u = va - 1
+            self.set_flags(u, va < 1)
+            out["wb"] = rd
+            out["value"] = u & 0xFFFFFFFF
+            if (u & 0xFFFFFFFF) != 0:
+                self.redirect(ex["addr"])
+
+        elif op == OP_PUSHALL:
+            for r in range(4):
+                self.push(self.forward(r, self.regs[r]))
+            self.block_busy = 3
+
+        elif op == OP_POPALL:
+            out["multi_wb"] = [(r, self.pop()) for r in reversed(range(4))]
+            self.block_busy = 3
+
+        elif op == OP_MFSR:
+            out["wb"] = rd
+            if imm == SR_SP:
+                out["value"] = self.sp
+            elif imm == SR_FLAGS:
+                out["value"] = pack_flags(self.flags)
+            else:
+                raise ProcessorError(
+                    f"MFSR: неизвестный спецрегистр {imm} (PC=0x{ex['pc']:04X})"
+                )
+
+        elif op == OP_MTSR:
+            if imm == SR_SP:
+                self.sp = va
+            elif imm == SR_FLAGS:
+                self.flags = unpack_flags(va)
+            else:
+                raise ProcessorError(
+                    f"MTSR: неизвестный спецрегистр {imm} (PC=0x{ex['pc']:04X})"
+                )
 
         elif op == OP_ADD:
             u = va + vb
@@ -455,15 +693,11 @@ class PipelineProcessor:
             self.redirect(self.pop())
 
         elif op == OP_OUT:
-            self.output += chr(va & 0xFF)
+            self.port_write(imm, va)
 
         elif op == OP_IN:
             out["wb"] = rd
-            if imm == 0 and self.port_valid:
-                out["value"] = self.port_in
-                self.port_valid = False
-            else:
-                out["value"] = -1
+            out["value"] = self.port_read(imm)
 
         elif op == OP_EI:
             self.intr_enabled = True
@@ -508,16 +742,22 @@ class PipelineProcessor:
         op = (instr >> 24) & 0xFF
         rd = (instr >> 20) & 0xF
         rs = (instr >> 16) & 0xF
+        rt = (instr >> 12) & 0xF
         imm = instr & 0xFFFFF
         if imm & (1 << 19):
             imm -= 1 << 20
+        disp = instr & 0xFFFF
+        if disp & 0x8000:
+            disp -= 0x10000
         self.id_ex = {
             "pc": pc,
             "instr": instr,
             "op": op,
             "rd": rd,
             "rs": rs,
+            "rt": rt,
             "imm": imm,
+            "disp": disp,
             "addr": instr & 0xFFFFF,
             "jaddr": instr & 0xFFFFFF,
             "poly": poly,
@@ -564,9 +804,14 @@ class PipelineProcessor:
         op = (instr >> 24) & 0xFF
         rd = (instr >> 20) & 0xF
         rs = (instr >> 16) & 0xF
+        rt = (instr >> 12) & 0xF
+        if op == OP_PUSHALL and dest is not None:
+            return True
         if op in USES_RD and rd == dest:
             return True
-        return bool(op in USES_RS and rs == dest)
+        if op in USES_RS and rs == dest:
+            return True
+        return bool(op in USES_RT and rt == dest)
 
     def set_flags(self, result: int, carry: bool) -> None:
         self.flags["Z"] = 1 if (result & 0xFFFFFFFF) == 0 else 0
@@ -612,11 +857,13 @@ class PipelineProcessor:
             self.dump_state()
             return False
 
-        busy = taken or self.poly_busy > 0 or self.stall_needed()
+        busy = taken or self.poly_busy > 0 or self.block_busy > 0 or self.stall_needed()
         if busy:
             self.id_ex = None
             if self.poly_busy > 0:
                 self.poly_busy -= 1
+            if self.block_busy > 0:
+                self.block_busy -= 1
         else:
             self.stage_id()
             self.stage_if()

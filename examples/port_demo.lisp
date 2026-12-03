@@ -1,0 +1,8 @@
+(print-int (in 2))
+(print-char 32)
+(out 1 65)
+(out 3 90)
+(print-int (in 0))
+(print-char 32)
+(out 1 66)
+(print-char 10)

@@ -1,36 +1,53 @@
-algorithm: "pipeline_demo"
-source: |
-  (defun sq (x)
-    (* x x))
+algorithm: pipeline_demo
+source: "(defun sq (x)\n  (* x x))\n\n(setq total\n  (loop ((i 1) (s 0))\n    (if (<= i 100)\n        (recur (+ i 1) (+ s (sq i)))\n        s)))\n\n(print-int total)\n(print-char 10)\n"
+expected_output: '338350
 
-  (setq i 1)
-  (setq s 0)
-  (while (<= i 100)
-    (do
-      (setq s (+ s (sq i)))
-      (setq i (+ i 1))))
+  '
+expected_ticks: 5208
+machine_code_sha256: 55b9f5bf30cc783843510678cbeb57b231ef363995cc33664f5d191a644fe834
+listing_excerpt: '0x1418 - 0x16300000 - POP
 
-  (print-int s)
-  (print-char 10)
-expected_output: "338350\n"
-expected_ticks: 8000
-ticks_no_pipeline: 22653
-machine_code_sha256: "78a021b343a17ec8f36337e9e7e49a181ff1ead36b7ac16b6649617805141a1c"
-listing_excerpt: |
-  0x1920 - 0x16300000 - POP
-  0x1924 - 0x1330012C - ST
-  0x1928 - 0x11300120 - LD
-  0x192C - 0x15300000 - PUSH
-  0x1930 - 0x1000000A - LDI
-  0x1934 - 0x15000000 - PUSH
-  0x1938 - 0x16000000 - POP
-  0x193C - 0x13000120 - ST
-  0x1940 - 0x47000164 - CALL
-  0x1944 - 0x16300000 - POP
-  0x1948 - 0x13300120 - ST
-  0x194C - 0x01000000 - HALT
-log_excerpt: |
-  tick=    1 | PC=0x1828 | IF=1824 ID=---- EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
-  tick=    2 | PC=0x182C | IF=1828 ID=1824 EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
-  tick= 6361 | PC=0x1954 | IF=1950 ID=194C EX=1948 WB=---- | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
-  tick= 6362 | PC=0x1954 | IF=1950 ID=---- EX=---- WB=1948 | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+  0x141C - 0x13300134 - ST
+
+  0x1420 - 0x11300128 - LD
+
+  0x1424 - 0x15300000 - PUSH
+
+  0x1428 - 0x1000000A - LDI
+
+  0x142C - 0x15000000 - PUSH
+
+  0x1430 - 0x16000000 - POP
+
+  0x1434 - 0x13000128 - ST
+
+  0x1438 - 0x47000108 - CALL
+
+  0x143C - 0x16300000 - POP
+
+  0x1440 - 0x13300128 - ST
+
+  0x1444 - 0x01000000 - HALT
+
+  '
+dmem_excerpt: '0x00100 - 0x00000065
+
+  0x00104 - 0x000529AE
+
+  0x00138 - 0x80000000
+
+  0x0013C - 0x0000002D
+
+  0x00140 - 0x00000032
+
+  '
+log_excerpt: 'tick=    1 | PC=0x1328 | IF=1324 ID=---- EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=    2 | PC=0x132C | IF=1328 ID=1324 EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 5207 | PC=0x144C | IF=1448 ID=1444 EX=1440 WB=---- | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 5208 | PC=0x144C | IF=1448 ID=---- EX=---- WB=1440 | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  '
+ticks_no_pipeline: 18113

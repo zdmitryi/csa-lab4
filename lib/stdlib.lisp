@@ -7,24 +7,21 @@
   (mem-set (+ s (* i 4)) c))
 
 (defun str-len (s)
-  (do
-    (setq __i 0)
-    (while (/= (char-at s __i) -1)
-      (setq __i (+ __i 1)))
-    __i))
+  (loop ((i 0))
+    (if (/= (char-at s i) -1)
+        (recur (+ i 1))
+        i)))
 
 (defun print-char (c)
   (out 1 c))
 
 (defun print-str (s)
-  (do
-    (setq __i 0)
-    (setq __c (char-at s __i))
-    (while (/= __c -1)
-      (do
-        (out 1 __c)
-        (setq __i (+ __i 1))
-        (setq __c (char-at s __i))))))
+  (loop ((i 0))
+    (if (= (char-at s i) -1)
+        0
+        (do
+          (out 1 (char-at s i))
+          (recur (+ i 1))))))
 
 (defun print-int (n)
   (if (= n -2147483648)
@@ -59,8 +56,8 @@
 
 (defun getc ()
   (do
-    (while (and (= __in_count 0) (= __in_eof 0))
-      (do))
+    (loop ()
+      (if (and (= __in_count 0) (= __in_eof 0)) (recur) 0))
     (di)
     (if (= __in_count 0)
         (setq __getc_result -1)
@@ -79,14 +76,17 @@
     (setq __len 0)
     (setq __ovf 0)
     (setq __c (getc))
-    (while (and (/= __c -1) (/= __c 10))
-      (do
-        (if (< __len (- max 1))
-            (do
-              (char-set buf __len __c)
-              (setq __len (+ __len 1)))
-            (setq __ovf 1))
-        (setq __c (getc))))
+    (loop ()
+      (if (and (/= __c -1) (/= __c 10))
+          (do
+            (if (< __len (- max 1))
+                (do
+                  (char-set buf __len __c)
+                  (setq __len (+ __len 1)))
+                (setq __ovf 1))
+            (setq __c (getc))
+            (recur))
+          0))
     (if (= __ovf 1)
         -1
         (do
@@ -99,59 +99,57 @@
     (setq __sign 1)
     (setq __in_err 0)
     (setq __c (getc))
-    (while (or (= __c 32) (= __c 9))
-      (setq __c (getc)))
+    (loop ()
+      (if (or (= __c 32) (= __c 9)) (do (setq __c (getc)) (recur)) 0))
     (if (= __c 45)
         (do (setq __sign -1) (setq __c (getc)))
         (if (= __c 43) (setq __c (getc))))
     (if (and (>= __c 48) (<= __c 57))
         (do
-          (while (and (>= __c 48) (<= __c 57))
-            (do
-              (setq __d (- __c 48))
-              (if (> __n 214748364)
-                  (setq __in_err 1)
-                  (if (and (= __n 214748364)
-                           (> __d (- 7 __sign)))
-                      (setq __in_err 1)))
-              (setq __n (+ (* __n 10) __d))
-              (setq __c (getc))))
+          (loop ()
+            (if (and (>= __c 48) (<= __c 57))
+                (do
+                  (setq __d (- __c 48))
+                  (if (> __n 214748364)
+                      (setq __in_err 1)
+                      (if (and (= __n 214748364)
+                               (> __d (- 7 __sign)))
+                          (setq __in_err 1)))
+                  (setq __n (+ (* __n 10) __d))
+                  (setq __c (getc))
+                  (recur))
+                0))
           (if (= __c 13) (setq __c (getc)))
           (if (and (/= __c -1) (/= __c 10))
               (do
-                (while (and (/= __c -1) (/= __c 10))
-                  (setq __c (getc)))
+                (loop ()
+                  (if (and (/= __c -1) (/= __c 10))
+                      (do (setq __c (getc)) (recur))
+                      0))
                 (setq __in_err 1))))
         (do
-          (while (and (/= __c -1) (/= __c 10))
-            (setq __c (getc)))
+          (loop ()
+            (if (and (/= __c -1) (/= __c 10))
+                (do (setq __c (getc)) (recur))
+                0))
           (setq __in_err 1)))
     (* __sign __n)))
 
 (defun scan-width (s i)
-  (do
-    (setq __w 0)
-    (setq __sc (char-at s i))
-    (while (and (>= __sc 48) (<= __sc 57))
-      (do
-        (setq __w (+ (* __w 10) (- __sc 48)))
-        (setq i (+ i 1))
-        (setq __sc (char-at s i))))
-    (setq __spec_end i)
-    __w))
+  (loop ((w 0) (pos i))
+    (if (and (>= (char-at s pos) 48) (<= (char-at s pos) 57))
+        (recur (+ (* w 10) (- (char-at s pos) 48)) (+ pos 1))
+        (do
+          (setq __spec_end pos)
+          w))))
 
 (defun int-len (n)
   (do
     (if (< n 0) (setq n (- 0 n)))
     (if (= n -2147483648)
-        (setq __k 10)
-        (do
-          (setq __k 1)
-          (while (>= n 10)
-            (do
-              (setq n (/ n 10))
-              (setq __k (+ __k 1))))))
-    __k))
+        10
+        (loop ((k 1) (v n))
+          (if (>= v 10) (recur (+ k 1) (/ v 10)) k)))))
 
 (defun write-int (n out pos)
   (if (= n -2147483648)
@@ -187,21 +185,13 @@
     (if (< __pad 0) (setq __pad 0))
     (if (= __left 0)
         (do
-          (setq __i 0)
-          (while (< __i __pad)
-            (do
-              (char-set out pos 32)
-              (setq pos (+ pos 1))
-              (setq __i (+ __i 1))))))
+          (for k 0 __pad (char-set out (+ pos k) 32))
+          (setq pos (+ pos __pad))))
     (setq pos (write-int n out pos))
     (if (= __left 1)
         (do
-          (setq __i 0)
-          (while (< __i __pad)
-            (do
-              (char-set out pos 32)
-              (setq pos (+ pos 1))
-              (setq __i (+ __i 1))))))
+          (for k 0 __pad (char-set out (+ pos k) 32))
+          (setq pos (+ pos __pad))))
     pos))
 
 (ei)

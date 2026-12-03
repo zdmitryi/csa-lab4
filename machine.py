@@ -5,11 +5,18 @@ from typing import Protocol
 from isa import (
     OP_ADC,
     OP_ADD,
+    OP_ADD_M,
+    OP_ADD_MM,
     OP_ADDI,
+    OP_ADDX,
+    OP_ADDXD,
     OP_AND,
+    OP_AND_M,
     OP_CALL,
     OP_CMP,
+    OP_CMP_M,
     OP_CMPI,
+    OP_CMPX,
     OP_DI,
     OP_DIV,
     OP_EI,
@@ -26,23 +33,46 @@ from isa import (
     OP_LD,
     OP_LD_IND,
     OP_LDI,
+    OP_LDX,
+    OP_LDXD,
+    OP_LOOP,
+    OP_MFSR,
     OP_MOD,
     OP_MOV,
+    OP_MTSR,
     OP_MUL,
+    OP_MUL_M,
     OP_NOP,
     OP_NOT,
     OP_OR,
+    OP_OR_M,
     OP_OUT,
     OP_POLY,
     OP_POP,
+    OP_POPALL,
     OP_PUSH,
+    OP_PUSHALL,
     OP_RET,
+    OP_SAR,
     OP_SBC,
+    OP_SHL,
+    OP_SHR,
     OP_ST,
     OP_ST_IND,
+    OP_STX,
+    OP_STXD,
     OP_SUB,
+    OP_SUB_M,
+    OP_SUB_MM,
     OP_SUBI,
     OP_XOR,
+    OP_XOR_M,
+    PORT_IN,
+    PORT_IN_STATUS,
+    PORT_OUT,
+    PORT_OUT_DEBUG,
+    SR_FLAGS,
+    SR_SP,
     WORD_BYTES,
 )
 
@@ -70,6 +100,35 @@ def trunc_mod(a: int, b: int) -> int:
     return a - trunc_div(a, b) * b
 
 
+def mem_alu_compute(op: int, va: int, vb: int) -> tuple[int, bool, bool, bool]:
+    if op == OP_ADD_M:
+        u = va + vb
+        return u & 0xFFFFFFFF, True, True, u > 0xFFFFFFFF
+    if op == OP_SUB_M:
+        u = va - vb
+        return u & 0xFFFFFFFF, True, True, va < vb
+    if op == OP_MUL_M:
+        r = s32(va) * s32(vb)
+        return r & 0xFFFFFFFF, True, True, False
+    if op == OP_CMP_M:
+        return (va - vb) & 0xFFFFFFFF, False, True, va < vb
+    if op == OP_AND_M:
+        return va & vb, True, False, False
+    if op == OP_OR_M:
+        return va | vb, True, False, False
+    if op == OP_XOR_M:
+        return va ^ vb, True, False, False
+    raise ProcessorError(f"неизвестная mem-ALU операция 0x{op:02X}")
+
+
+def pack_flags(flags: dict[str, int]) -> int:
+    return flags["Z"] | (flags["N"] << 1) | (flags["C"] << 2)
+
+
+def unpack_flags(value: int) -> dict[str, int]:
+    return {"Z": value & 1, "N": (value >> 1) & 1, "C": (value >> 2) & 1}
+
+
 class ProcessorError(Exception):
     pass
 
@@ -81,6 +140,8 @@ class ProcessorModel(Protocol):
     input_overrun: int
     error: str | None
     log: list[str]
+    dmem: list[int]
+    debug_output: str
 
     def run(self, limit: int = 10_000_000) -> str: ...
 
@@ -156,6 +217,9 @@ class Processor:
         self.ctx_stack: list[tuple[int, dict[str, int], bool]] = []
         self.port_in: int | None = None
         self.port_valid: bool = False
+        self.debug_output: str = ""
+        self.wait_left: int = 0
+        self.wait_kind: str = ""
         self.input_overrun: int = 0
         self.schedule: list[tuple[int, int]] = []
         self.schedule_pos: int = 0
@@ -210,6 +274,28 @@ class Processor:
         self.port_valid = True
         self.intr_pending = True
 
+    def port_read(self, port: int) -> int:
+        if port == PORT_IN:
+            if self.port_valid and self.port_in is not None:
+                value = self.port_in
+                self.port_valid = False
+                return value
+            return -1
+        if port == PORT_IN_STATUS:
+            return 1 if self.port_valid else 0
+        return -1
+
+    def port_write(self, port: int, value: int) -> None:
+        ch = chr(value & 0xFF)
+        if port == PORT_OUT:
+            self.output += ch
+        elif port == PORT_OUT_DEBUG:
+            self.debug_output += ch
+        else:
+            raise ProcessorError(
+                f"запись в несуществующий порт {port} (PC=0x{self.pc:04X})"
+            )
+
     def check_schedule(self) -> None:
         while (
             self.schedule_pos < len(self.schedule)
@@ -240,15 +326,16 @@ class Processor:
         self.flags["N"] = 1 if (result & 0x80000000) else 0
         self.flags["C"] = 1 if carry else 0
 
-    def dump_state(self) -> None:
+    def dump_state(self, state: str | None = None) -> None:
         regs_str = " ".join(f"R{i}={self.regs[i]}" for i in range(4))
         flags_str = f"Z={self.flags['Z']} N={self.flags['N']} C={self.flags['C']}"
         intr_str = (
             f"INTR={'on' if self.in_progress else 'off'}"
             f" pend={1 if self.intr_pending else 0}"
         )
+        name = self.state if state is None else state
         line = (
-            f"tick={self.ticks:4d} | state={self.state:7s} | "
+            f"tick={self.ticks:4d} | state={name:9s} | "
             f"PC=0x{self.pc:04X} | IR=0x{self.ir:08X} | {regs_str} | "
             f"{flags_str} | {intr_str}"
         )
@@ -258,12 +345,22 @@ class Processor:
         if self.halted:
             return False
 
-        if self.state == "FETCH1":
+        state = self.state
+
+        if state in {"WAIT_MEM", "WAIT_EXEC"}:
+            self.wait_left -= 1
+            self.ticks += 1
+            self.dump_state(state)
+            if self.wait_left <= 0:
+                self.state = "WB"
+            return True
+
+        if state == "FETCH1":
             self.check_schedule()
             self.accept_interrupt()
             self.state = "FETCH2"
 
-        elif self.state == "FETCH2":
+        elif state == "FETCH2":
             if self.pc % WORD_BYTES:
                 raise ProcessorError(f"невыровненный PC=0x{self.pc:04X}")
             if self.pc < 0 or self.pc + WORD_BYTES > len(self.imem) * WORD_BYTES:
@@ -272,10 +369,10 @@ class Processor:
             self.ir = self.imem[self.pc // WORD_BYTES]
             self.state = "DECODE"
 
-        elif self.state == "DECODE":
+        elif state == "DECODE":
             self.state = "EXEC"
 
-        elif self.state == "EXEC":
+        elif state == "EXEC":
             instr = self.ir
             op = (instr >> 24) & 0xFF
             rd = (instr >> 20) & 0xF
@@ -285,18 +382,26 @@ class Processor:
                 imm = imm | 0xFFF00000
             addr = instr & 0xFFFFF
             jaddr = instr & 0xFFFFFF
+            rt = (instr >> 12) & 0xF
+            disp = instr & 0xFFFF
+            if disp & 0x8000:
+                disp -= 0x10000
 
             if rd > 3:
                 raise ProcessorError(
                     f"недопустимый номер регистра rd={rd} (PC=0x{self.pc:04X})"
+                )
+            if op in (OP_LDX, OP_STX, OP_ADDX, OP_CMPX) and rt > 3:
+                raise ProcessorError(
+                    f"недопустимый номер регистра rt={rt} (PC=0x{self.pc:04X})"
                 )
 
             pc_updated = False
 
             if op == OP_HALT:
                 self.halted = True
+                self.state = "EXEC"
                 return False
-
             if op == OP_NOP:
                 pass
 
@@ -314,6 +419,117 @@ class Processor:
 
             elif op == OP_ST_IND:
                 self.mem_write(self.regs[rd], self.regs[rs])
+
+            elif op == OP_LDX:
+                self.regs[rd] = self.mem_read(self.regs[rs] + self.regs[rt])
+
+            elif op == OP_LDXD:
+                self.regs[rd] = self.mem_read(self.regs[rs] + disp)
+
+            elif op == OP_STX:
+                self.mem_write(self.regs[rs] + self.regs[rt], self.regs[rd])
+
+            elif op == OP_STXD:
+                self.mem_write(self.regs[rs] + disp, self.regs[rd])
+
+            elif op in (OP_ADDX, OP_ADDXD):
+                base = self.regs[rs] + (self.regs[rt] if op == OP_ADDX else disp)
+                value, write, sets, carry = mem_alu_compute(
+                    OP_ADD_M, self.regs[rd], self.mem_read(base)
+                )
+                if sets:
+                    self.set_flags(value, carry)
+                if write:
+                    self.regs[rd] = value
+
+            elif op == OP_CMPX:
+                base = self.regs[rs] + self.regs[rt]
+                value, _, sets, carry = mem_alu_compute(
+                    OP_CMP_M, self.regs[rd], self.mem_read(base)
+                )
+                if sets:
+                    self.set_flags(value, carry)
+
+            elif op in (
+                OP_ADD_M,
+                OP_SUB_M,
+                OP_MUL_M,
+                OP_CMP_M,
+                OP_AND_M,
+                OP_OR_M,
+                OP_XOR_M,
+            ):
+                value, write, sets, carry = mem_alu_compute(
+                    op, self.regs[rd], self.mem_read(addr)
+                )
+                if sets:
+                    self.set_flags(value, carry)
+                if write:
+                    self.regs[rd] = value
+
+            elif op in (OP_ADD_MM, OP_SUB_MM):
+                dst = self.regs[rd]
+                src = self.regs[rs]
+                left = self.mem_read(dst)
+                right = self.mem_read(src)
+                compute = OP_ADD_M if op == OP_ADD_MM else OP_SUB_M
+                value, _, sets, carry = mem_alu_compute(compute, left, right)
+                if sets:
+                    self.set_flags(value, carry)
+                self.mem_write(dst, value)
+                self.wait_left += 2
+                self.wait_kind = "MEM"
+
+            elif op == OP_SHL:
+                self.regs[rd] = (self.regs[rd] << (imm & 31)) & 0xFFFFFFFF
+                self.set_flags(self.regs[rd], False)
+
+            elif op == OP_SHR:
+                self.regs[rd] = (self.regs[rd] & 0xFFFFFFFF) >> (imm & 31)
+                self.set_flags(self.regs[rd], False)
+
+            elif op == OP_SAR:
+                self.regs[rd] = (s32(self.regs[rd]) >> (imm & 31)) & 0xFFFFFFFF
+                self.set_flags(self.regs[rd], False)
+
+            elif op == OP_LOOP:
+                self.set_flags(self.regs[rd] - 1, self.regs[rd] < 1)
+                self.regs[rd] = (self.regs[rd] - 1) & 0xFFFFFFFF
+                if self.regs[rd] != 0:
+                    self.pc = addr
+                    pc_updated = True
+
+            elif op == OP_PUSHALL:
+                for r in range(4):
+                    self.push(self.regs[r])
+                self.wait_left += 3
+                self.wait_kind = "MEM"
+
+            elif op == OP_POPALL:
+                for r in reversed(range(4)):
+                    self.regs[r] = self.pop()
+                self.wait_left += 3
+                self.wait_kind = "MEM"
+
+            elif op == OP_MFSR:
+                if imm == SR_SP:
+                    self.regs[rd] = self.sp
+                elif imm == SR_FLAGS:
+                    self.regs[rd] = pack_flags(self.flags)
+                else:
+                    raise ProcessorError(
+                        f"MFSR: неизвестный спецрегистр {imm} (PC=0x{self.pc:04X})"
+                    )
+
+            elif op == OP_MTSR:
+                if imm == SR_SP:
+                    self.sp = self.regs[rd]
+                elif imm == SR_FLAGS:
+                    self.flags = unpack_flags(self.regs[rd])
+                else:
+                    raise ProcessorError(
+                        f"MTSR: неизвестный спецрегистр {imm} (PC=0x{self.pc:04X})"
+                    )
 
             elif op == OP_ADD:
                 u = self.regs[rd] + self.regs[rs]
@@ -434,14 +650,10 @@ class Processor:
                 pc_updated = True
 
             elif op == OP_OUT:
-                self.output += chr(self.regs[rd] & 0xFF)
+                self.port_write(imm, self.regs[rd])
 
             elif op == OP_IN:
-                if imm == 0 and self.port_valid and self.port_in is not None:
-                    self.regs[rd] = self.port_in
-                    self.port_valid = False
-                else:
-                    self.regs[rd] = -1
+                self.regs[rd] = self.port_read(imm)
 
             elif op == OP_EI:
                 self.intr_enabled = True
@@ -469,7 +681,8 @@ class Processor:
                 self.regs[rd] = result & 0xFFFFFFFF
                 self.pc += WORD_BYTES * (2 + 2 * n)
                 pc_updated = True
-                self.ticks += 1 + 4 * n
+                self.wait_left += 1 + 4 * n
+                self.wait_kind = "EXEC"
 
             else:
                 raise ProcessorError(
@@ -478,13 +691,16 @@ class Processor:
 
             if not pc_updated:
                 self.pc += WORD_BYTES
-            self.state = "WB"
+            if self.wait_left > 0:
+                self.state = "WAIT_" + self.wait_kind
+            else:
+                self.state = "WB"
 
-        elif self.state == "WB":
+        elif state == "WB":
             self.state = "FETCH1"
-            self.dump_state()
 
         self.ticks += 1
+        self.dump_state(state)
         return True
 
     def run(self, limit: int = 10000000) -> str:
@@ -511,6 +727,7 @@ def main() -> None:
     input_path = None
     log_path = None
     schedule_path = None
+    dmem_path = None
     limit = 10000000
     model = "pipeline"
 
@@ -519,6 +736,9 @@ def main() -> None:
     while i < len(args):
         if args[i] == "--log" and i + 1 < len(args):
             log_path = args[i + 1]
+            i += 2
+        elif args[i] == "--dump-dmem" and i + 1 < len(args):
+            dmem_path = args[i + 1]
             i += 2
         elif args[i] == "--schedule" and i + 1 < len(args):
             schedule_path = args[i + 1]
@@ -570,6 +790,13 @@ def main() -> None:
             f.write("\n".join(proc.log))
         print(f"Лог сохранён в {log_path}", file=sys.stderr)
 
+    if dmem_path:
+        with open(dmem_path, "w", encoding="utf-8") as f:
+            for idx, value in enumerate(proc.dmem):
+                if value:
+                    f.write(f"0x{idx * WORD_BYTES:05X} - 0x{value & 0xFFFFFFFF:08X}\n")
+        print(f"Дамп DMEM сохранён в {dmem_path}", file=sys.stderr)
+
     print(out, end="")
     print(f"\n\nИтого тактов: {proc.ticks}", file=sys.stderr)
     print(
@@ -577,6 +804,8 @@ def main() -> None:
         file=sys.stderr,
     )
     print(f"Модель: {model} ", file=sys.stderr)
+    if proc.debug_output:
+        print(f"Отладочный порт: {proc.debug_output!r}", file=sys.stderr)
 
     if proc.error:
         print(f"ОШИБКА МОДЕЛИ: {proc.error}", file=sys.stderr)

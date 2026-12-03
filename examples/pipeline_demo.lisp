@@ -1,12 +1,11 @@
 (defun sq (x)
   (* x x))
 
-(setq i 1)
-(setq s 0)
-(while (<= i 100)
-  (do
-    (setq s (+ s (sq i)))
-    (setq i (+ i 1))))
+(setq total
+  (loop ((i 1) (s 0))
+    (if (<= i 100)
+        (recur (+ i 1) (+ s (sq i)))
+        s)))
 
-(print-int s)
+(print-int total)
 (print-char 10)

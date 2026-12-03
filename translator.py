@@ -7,11 +7,18 @@ from typing import Any
 from isa import (
     OP_ADC,
     OP_ADD,
+    OP_ADD_M,
+    OP_ADD_MM,
     OP_ADDI,
+    OP_ADDX,
+    OP_ADDXD,
     OP_AND,
+    OP_AND_M,
     OP_CALL,
     OP_CMP,
+    OP_CMP_M,
     OP_CMPI,
+    OP_CMPX,
     OP_DI,
     OP_DIV,
     OP_EI,
@@ -28,28 +35,50 @@ from isa import (
     OP_LD,
     OP_LD_IND,
     OP_LDI,
+    OP_LDX,
+    OP_LDXD,
+    OP_LOOP,
+    OP_MFSR,
     OP_MOD,
     OP_MOV,
+    OP_MTSR,
     OP_MUL,
+    OP_MUL_M,
     OP_NOP,
     OP_NOT,
     OP_OR,
+    OP_OR_M,
     OP_OUT,
     OP_POLY,
     OP_POP,
+    OP_POPALL,
     OP_PUSH,
+    OP_PUSHALL,
     OP_RET,
+    OP_SAR,
     OP_SBC,
+    OP_SHL,
+    OP_SHR,
     OP_ST,
     OP_ST_IND,
+    OP_STX,
+    OP_STXD,
     OP_SUB,
+    OP_SUB_M,
+    OP_SUB_MM,
     OP_SUBI,
     OP_XOR,
+    OP_XOR_M,
+    PORT_IN,
+    SR_FLAGS,
+    SR_SP,
     WORD_BYTES,
     enc_i,
     enc_j,
     enc_m,
     enc_r,
+    enc_r3,
+    enc_r_disp,
 )
 
 MNEMONICS = {
@@ -93,6 +122,30 @@ MNEMONICS = {
     OP_EI: "EI",
     OP_DI: "DI",
     OP_IRET: "IRET",
+    OP_ADD_M: "ADD_M",
+    OP_ADD_MM: "ADD_MM",
+    OP_SUB_M: "SUB_M",
+    OP_SUB_MM: "SUB_MM",
+    OP_MUL_M: "MUL_M",
+    OP_CMP_M: "CMP_M",
+    OP_AND_M: "AND_M",
+    OP_OR_M: "OR_M",
+    OP_XOR_M: "XOR_M",
+    OP_LDX: "LDX",
+    OP_STX: "STX",
+    OP_ADDX: "ADDX",
+    OP_CMPX: "CMPX",
+    OP_LDXD: "LDXD",
+    OP_STXD: "STXD",
+    OP_ADDXD: "ADDXD",
+    OP_SHL: "SHL",
+    OP_SHR: "SHR",
+    OP_SAR: "SAR",
+    OP_LOOP: "LOOP",
+    OP_PUSHALL: "PUSHALL",
+    OP_POPALL: "POPALL",
+    OP_MFSR: "MFSR",
+    OP_MTSR: "MTSR",
 }
 
 VECTOR_WORDS = 2
@@ -198,6 +251,11 @@ class CodeGen:
         self.vectors: dict[Any, str] = {}
         self.handlers: set[str] = set()
         self.param_slots: dict[str, int] = {}
+        self.active_loops: list[tuple[dict[str, int], int | None, list[str]]] = []
+        self.loop_tag: int = 0
+        self.current_func: str | None = None
+        self.func_loop_cells: dict[str, list[int]] = {}
+        self.loop_cursor: dict[str, int] = {}
         self.data_base: int = 0x0100
         self.entry: int = VECTOR_WORDS * WORD_BYTES
 
@@ -228,9 +286,133 @@ class CodeGen:
         return self.literals[value]
 
     def lookup(self, name: str) -> int:
+        for scope, _, _ in reversed(self.active_loops):
+            if name in scope:
+                return scope[name]
         if name in self.param_slots:
             return self.param_slots[name]
         return self.add_var(name)
+
+    def bind_loop_var(self, kind: str, name: str) -> int:
+        key = self.current_func or ""
+        cells = self.func_loop_cells.get(key, [])
+        index = self.loop_cursor.get(key, 0)
+        if index < len(cells):
+            self.loop_cursor[key] = index + 1
+            return cells[index]
+        self.loop_tag += 1
+        return self.add_var(f"__{kind}{self.loop_tag}${name}")
+
+    def count_loop_cells(self, expr: Any) -> int:
+        if not isinstance(expr, list) or not expr:
+            return 0
+        if expr[0] == "defun":
+            return 0
+        total = 0
+        if expr[0] == "for":
+            total += 1
+            for bound in expr[2:4]:
+                total += self.count_loop_cells(bound)
+            start = 4
+        elif expr[0] == "loop" and isinstance(expr[1], list):
+            total += len(expr[1])
+            for binding in expr[1]:
+                if isinstance(binding, list) and len(binding) == 2:
+                    total += self.count_loop_cells(binding[1])
+            start = 2
+        else:
+            start = 1
+        for sub in expr[start:]:
+            total += self.count_loop_cells(sub)
+        return total
+
+    def scan_recur(self, expr: Any) -> bool:
+        if not isinstance(expr, list) or not expr:
+            return False
+        if expr[0] == "recur":
+            return True
+        if expr[0] in ("loop", "for"):
+            return False
+        return any(self.scan_recur(e) for e in expr[1:])
+
+    def check_tail(self, expr: Any) -> None:
+        if not isinstance(expr, list) or not expr:
+            if self.scan_recur(expr):
+                raise SyntaxError("recur: только в хвостовой позиции тела loop")
+            return
+        op = expr[0]
+        if op == "recur":
+            return
+        if op == "do":
+            body = expr[1:]
+            for stmt in body[:-1]:
+                if self.scan_recur(stmt):
+                    raise SyntaxError("recur: только в хвостовой позиции тела loop")
+            if body:
+                self.check_tail(body[-1])
+            return
+        if op == "if":
+            if self.scan_recur(expr[1]):
+                raise SyntaxError("recur: только в хвостовой позиции тела loop")
+            self.check_tail(expr[2])
+            if len(expr) > 3:
+                self.check_tail(expr[3])
+            return
+        if self.scan_recur(expr):
+            raise SyntaxError("recur: только в хвостовой позиции тела loop")
+
+    def check_tail_body(self, body: list[Any]) -> None:
+        for stmt in body[:-1]:
+            if self.scan_recur(stmt):
+                raise SyntaxError("recur: только в хвостовой позиции тела loop")
+        if body:
+            self.check_tail(body[-1])
+
+    def compile_tail(self, expr: Any) -> None:
+        if not isinstance(expr, list) or not expr:
+            self.compile_expr(expr, 0)
+            return
+        op = expr[0]
+        if op == "recur":
+            if not self.active_loops:
+                raise SyntaxError("recur: вне loop")
+            _, start, params = self.active_loops[-1]
+            if start is None:
+                raise SyntaxError("recur: недоступен в for")
+            scope = self.active_loops[-1][0]
+            args = expr[1:]
+            if len(args) != len(params):
+                raise SyntaxError(
+                    f"recur: ожидается {len(params)} аргументов, получено {len(args)}"
+                )
+            for arg in args:
+                self.compile_expr(arg, 0)
+                self.emit(enc_r(OP_PUSH, 0, 0))
+            for name in reversed(params):
+                self.emit(enc_r(OP_POP, 0, 0))
+                self.emit(enc_m(OP_ST, 0, scope[name]))
+            self.emit(enc_j(OP_JMP, start))
+            return
+        if op == "do":
+            body = expr[1:]
+            if not body:
+                self.emit(enc_i(OP_LDI, 0, 0))
+                return
+            for stmt in body[:-1]:
+                self.compile_expr(stmt, 0)
+            self.compile_tail(body[-1])
+            return
+        if op == "if":
+            self.compile_expr(expr[1], 0)
+            self.emit(enc_i(OP_CMPI, 0, 0))
+            jz_else = self.emit(enc_j(OP_JZ, 0))
+            self.compile_tail(expr[2])
+            jmp_end = self.emit(enc_j(OP_JMP, 0))
+            self.patch(jz_else, self.here())
+            self.compile_tail(expr[3] if len(expr) > 3 else 0)
+            self.patch(jmp_end, self.here())
+            return
+        self.compile_expr(expr, 0)
 
     def emit(self, word: int) -> int:
         self.code.append(word)
@@ -249,6 +431,146 @@ class CodeGen:
         else:
             self.emit(enc_m(OP_LD, target, self.add_literal(addr)))
 
+    def is_atom(self, expr: Any) -> bool:
+        return isinstance(expr, (int, str, StrLit)) and not isinstance(expr, bool)
+
+    def atom_addr(self, atom: Any) -> int | None:
+        if isinstance(atom, StrLit):
+            return self.add_string(atom)
+        if isinstance(atom, str):
+            return self.lookup(atom)
+        return None
+
+    def emit_atom(self, reg: int, atom: Any) -> None:
+        if isinstance(atom, bool):
+            self.emit(enc_i(OP_LDI, reg, 1 if atom else 0))
+        elif isinstance(atom, int):
+            if IMM_MIN <= atom <= IMM_MAX:
+                self.emit(enc_i(OP_LDI, reg, atom))
+            else:
+                self.emit(enc_m(OP_LD, reg, self.add_literal(atom)))
+        else:
+            addr = self.atom_addr(atom)
+            if addr is None:
+                raise SyntaxError(f"Не атом: {atom!r}")
+            self.emit(enc_m(OP_LD, reg, addr))
+
+    def compile_value(self, expr: Any, target: int) -> None:
+        if self.is_atom(expr):
+            self.emit_atom(target, expr)
+            return
+        self.compile_expr(expr, 0)
+        if target != 0:
+            self.emit(enc_r(OP_MOV, target, 0))
+
+    @staticmethod
+    def pow2_shift(value: int) -> int | None:
+        if value > 1 and value & (value - 1) == 0:
+            return value.bit_length() - 1
+        return None
+
+    def emit_binop(self, op: str, args: list[Any], target: int) -> None:
+        reg_ops = {
+            "+": OP_ADD,
+            "-": OP_SUB,
+            "*": OP_MUL,
+            "/": OP_DIV,
+            "%": OP_MOD,
+            "adc": OP_ADC,
+            "sbc": OP_SBC,
+            "bit-and": OP_AND,
+            "bit-or": OP_OR,
+            "bit-xor": OP_XOR,
+        }
+        mem_ops = {
+            "+": OP_ADD_M,
+            "-": OP_SUB_M,
+            "*": OP_MUL_M,
+            "bit-and": OP_AND_M,
+            "bit-or": OP_OR_M,
+            "bit-xor": OP_XOR_M,
+        }
+        imm_ops = {"+": OP_ADDI, "-": OP_SUBI}
+
+        if op == "*" and len(args) == 2:
+            for value, factor in ((args[0], args[1]), (args[1], args[0])):
+                if isinstance(factor, int) and not isinstance(factor, bool):
+                    shift = self.pow2_shift(factor)
+                    if shift is not None:
+                        self.compile_value(value, target)
+                        self.emit(enc_i(OP_SHL, target, shift))
+                        return
+
+        self.compile_value(args[0], target)
+        for arg in args[1:]:
+            if self.is_atom(arg):
+                if (
+                    op in imm_ops
+                    and isinstance(arg, int)
+                    and not isinstance(arg, bool)
+                    and IMM_MIN <= arg <= IMM_MAX
+                ):
+                    self.emit(enc_i(imm_ops[op], target, arg))
+                    continue
+                addr = self.atom_addr(arg)
+                if addr is not None and op in mem_ops:
+                    self.emit(enc_m(mem_ops[op], target, addr))
+                    continue
+                self.emit_atom(1, arg)
+                self.emit(enc_r(reg_ops[op], target, 1))
+            else:
+                self.emit(enc_r(OP_PUSH, target, 0))
+                self.compile_expr(arg, 0)
+                self.emit(enc_r(OP_MOV, 1, 0))
+                self.emit(enc_r(OP_POP, target, 0))
+                self.emit(enc_r(reg_ops[op], target, 1))
+
+    def match_disp(self, expr: Any) -> tuple[Any, int] | None:
+        if not isinstance(expr, list) or len(expr) != 3 or expr[0] != "+":
+            return None
+        left, right = expr[1], expr[2]
+        if (
+            self.is_atom(left)
+            and isinstance(right, int)
+            and not isinstance(right, bool)
+        ):
+            return left, right
+        if self.is_atom(right) and isinstance(left, int) and not isinstance(left, bool):
+            return right, left
+        return None
+
+    def match_indexed(self, expr: Any) -> tuple[Any, Any, int] | None:
+        if not isinstance(expr, list) or len(expr) != 3 or expr[0] != "+":
+            return None
+        left, right = expr[1], expr[2]
+        for base, term in ((left, right), (right, left)):
+            if isinstance(term, list) and len(term) == 3 and term[0] == "*":
+                index, factor = term[1], term[2]
+                if isinstance(index, int) and not isinstance(index, bool):
+                    index, factor = factor, index
+                if isinstance(factor, int) and not isinstance(factor, bool):
+                    shift = self.pow2_shift(factor)
+                    if shift is not None and self.is_atom(base) and self.is_atom(index):
+                        return base, index, shift
+        if self.is_atom(left) and self.is_atom(right):
+            return left, right, 0
+        return None
+
+    def match_mm(self, addr: Any, value: Any) -> tuple[int, Any] | None:
+        if not (isinstance(value, list) and len(value) == 3):
+            return None
+        if value[0] not in ("+", "-"):
+            return None
+        left, right = value[1], value[2]
+        if not (isinstance(left, list) and len(left) == 2 and left[0] == "mem-get"):
+            return None
+        if left[1] != addr:
+            return None
+        if not (isinstance(right, list) and len(right) == 2 and right[0] == "mem-get"):
+            return None
+        op = OP_ADD_MM if value[0] == "+" else OP_SUB_MM
+        return op, right[1]
+
     def compile(self, ast: list[Any]) -> tuple[list[int], list[int], int]:
         for expr in ast:
             if is_defun(expr):
@@ -266,6 +588,15 @@ class CodeGen:
                 self.handlers.add(expr[1])
                 self.vectors[expr[2]] = expr[1]
 
+        top_body = [e for e in ast if not is_defun(e)]
+        self.func_loop_cells[""] = [
+            self.alloc(1) for _ in range(self.count_loop_cells(top_body))
+        ]
+        for name, (_, body) in self.funcs.items():
+            self.func_loop_cells[name] = [
+                self.alloc(1) for _ in range(self.count_loop_cells(body))
+            ]
+
         for expr in ast:
             if is_defun(expr):
                 name = expr[1]
@@ -275,6 +606,7 @@ class CodeGen:
 
         self.entry = self.here()
 
+        self.loop_cursor[""] = 0
         for expr in ast:
             if is_defun(expr):
                 continue
@@ -299,20 +631,29 @@ class CodeGen:
     def compile_defun(self, name: str, params: list[str], body: list[Any]) -> None:
         saved = self.param_slots
         self.param_slots = {p: self.add_var(f"{name}${p}") for p in params}
+        saved_func = self.current_func
+        self.current_func = name
+        self.loop_cursor[name] = 0
+        own_cells = self.func_loop_cells.get(name, [])
         if name in self.handlers:
-            for r in range(4):
-                self.emit(enc_r(OP_PUSH, r, 0))
+            self.emit(enc_i(OP_PUSHALL, 0, 0))
+        for cell in own_cells:
+            self.emit(enc_m(OP_LD, 3, cell))
+            self.emit(enc_r(OP_PUSH, 3, 0))
         for stmt in body:
             self.compile_expr(stmt, 0)
         if not body:
             self.emit(enc_i(OP_LDI, 0, 0))
+        for cell in reversed(own_cells):
+            self.emit(enc_r(OP_POP, 3, 0))
+            self.emit(enc_m(OP_ST, 3, cell))
         if name in self.handlers:
-            for r in reversed(range(4)):
-                self.emit(enc_r(OP_POP, r, 0))
+            self.emit(enc_i(OP_POPALL, 0, 0))
             self.emit(enc_i(OP_IRET, 0, 0))
         else:
             self.emit(enc_j(OP_RET, 0))
         self.param_slots = saved
+        self.current_func = saved_func
 
     def emit_call(self, name: str, args: list[Any]) -> None:
         params, _ = self.funcs[name]
@@ -321,7 +662,7 @@ class CodeGen:
         n = min(len(args), len(params))
 
         for p in params[:n]:
-            self.emit(enc_m(OP_LD, 3, self.vars[f"{name}${p}"]))
+            self.emit(enc_m(OP_LD, 3, self.add_var(f"{name}${p}")))
             self.emit(enc_r(OP_PUSH, 3, 0))
 
         for a in args[:n]:
@@ -332,14 +673,14 @@ class CodeGen:
             self.emit(enc_r(OP_POP, i, 0))
 
         for i, p in enumerate(params[:n]):
-            self.emit(enc_m(OP_ST, i, self.vars[f"{name}${p}"]))
+            self.emit(enc_m(OP_ST, i, self.add_var(f"{name}${p}")))
 
         idx = self.emit(enc_j(OP_CALL, 0))
         self.pending_calls.append((idx, name))
 
         for p in reversed(params[:n]):
             self.emit(enc_r(OP_POP, 3, 0))
-            self.emit(enc_m(OP_ST, 3, self.vars[f"{name}${p}"]))
+            self.emit(enc_m(OP_ST, 3, self.add_var(f"{name}${p}")))
 
     def compile_expr(self, expr: Any, target: int = 0) -> None:
         if isinstance(expr, StrLit):
@@ -412,19 +753,77 @@ class CodeGen:
                 self.compile_expr(e, 0)
             return
 
-        if op == "while":
-            cond = expr[1]
-            body = expr[2:]
-            loop_start = self.here()
-            self.compile_expr(cond, 0)
+        if op == "for":
+            if len(expr) < 4 or not isinstance(expr[1], str):
+                raise SyntaxError(
+                    "for: ожидается (for var from to) или (for var from to body...)"
+                )
+            name = expr[1]
+            body = expr[4:]
+            if self.scan_recur(body):
+                raise SyntaxError("recur: только в хвостовой позиции тела loop")
+            slot = self.bind_loop_var("for", name)
+            self.compile_expr(expr[2], 0)
+            self.emit(enc_m(OP_ST, 0, slot))
+            self.emit(enc_r(OP_PUSH, 0, 0))
+            self.compile_expr(expr[3], 0)
+            self.emit(enc_r(OP_MOV, 2, 0))
+            self.emit(enc_r(OP_POP, 0, 0))
+            self.emit(enc_r(OP_MOV, 1, 0))
+            self.emit(enc_r(OP_MOV, 0, 2))
+            self.emit(enc_r(OP_SUB, 0, 1))
             self.emit(enc_i(OP_CMPI, 0, 0))
-            jz_end = self.emit(enc_j(OP_JZ, 0))
+            jle_end = self.emit(enc_j(OP_JLE, 0))
+            self.emit(enc_r(OP_MOV, 2, 0))
+            start = self.here()
+            self.emit(enc_r(OP_PUSH, 2, 0))
+            self.active_loops.append(({name: slot}, None, []))
             for stmt in body:
                 self.compile_expr(stmt, 0)
-            self.emit(enc_j(OP_JMP, loop_start))
-            self.patch(jz_end, self.here())
+            self.active_loops.pop()
+            self.emit(enc_r(OP_POP, 2, 0))
+            self.emit(enc_m(OP_LD, 0, slot))
+            self.emit(enc_i(OP_ADDI, 0, 1))
+            self.emit(enc_m(OP_ST, 0, slot))
+            self.emit(enc_m(OP_LOOP, 2, start))
+            self.patch(jle_end, self.here())
             self.emit(enc_i(OP_LDI, 0, 0))
             return
+
+        if op == "loop":
+            if len(expr) < 3:
+                raise SyntaxError("loop: ожидается (loop ((name expr) ...) body...)")
+            bindings = expr[1]
+            if (
+                not isinstance(bindings, list)
+                or any(
+                    not isinstance(b, list) or len(b) != 2 or not isinstance(b[0], str)
+                    for b in bindings
+                )
+                or len({b[0] for b in bindings}) != len(bindings)
+            ):
+                raise SyntaxError(
+                    "loop: ожидается список (name expr) с уникальными именами"
+                )
+            body = expr[2:]
+            if not body:
+                raise SyntaxError("loop: нужно хотя бы одно выражение тела")
+            self.check_tail_body(body)
+            scope = {b[0]: self.bind_loop_var("loop", b[0]) for b in bindings}
+            for bname, binit in bindings:
+                self.compile_expr(binit, 0)
+                self.emit(enc_m(OP_ST, 0, scope[bname]))
+            params = [b[0] for b in bindings]
+            start = self.here()
+            self.active_loops.append((scope, start, params))
+            for stmt in body[:-1]:
+                self.compile_expr(stmt, 0)
+            self.compile_tail(body[-1])
+            self.active_loops.pop()
+            return
+
+        if op == "recur":
+            raise SyntaxError("recur: только в хвостовой позиции тела loop")
 
         if op == "and":
             if len(expr) == 1:
@@ -465,27 +864,132 @@ class CodeGen:
             return
 
         if op == "in":
-            port = expr[1] if len(expr) > 1 else 0
-            self.emit(enc_i(OP_IN, 0, port if isinstance(port, int) else 0))
+            port = expr[1] if len(expr) > 1 else PORT_IN
+            if not isinstance(port, int):
+                raise SyntaxError("in: номер порта должен быть литералом")
+            self.emit(enc_i(OP_IN, 0, port))
             return
 
         if op == "out":
+            if len(expr) < 3:
+                raise SyntaxError("out: ожидается (out порт значение)")
+            port = expr[1]
+            if not isinstance(port, int):
+                raise SyntaxError("out: номер порта должен быть литералом")
             self.compile_expr(expr[2], 0)
-            self.emit(enc_r(OP_OUT, 0, 0))
+            self.emit(enc_i(OP_OUT, 0, port))
             return
 
         if op == "mem-get":
+            disp = self.match_disp(expr[1])
+            if disp is not None:
+                base, offset = disp
+                self.emit_atom(0, base)
+                self.emit(enc_r_disp(OP_LDXD, 0, 0, offset))
+                return
+            indexed = self.match_indexed(expr[1])
+            if indexed is not None:
+                base, index, shift = indexed
+                self.emit_atom(0, base)
+                self.emit_atom(1, index)
+                if shift:
+                    self.emit(enc_i(OP_SHL, 1, shift))
+                self.emit(enc_r3(OP_LDX, 0, 0, 1))
+                return
             self.compile_expr(expr[1], 0)
             self.emit(enc_r(OP_LD_IND, 0, 0))
             return
 
         if op == "mem-set":
+            mm = self.match_mm(expr[1], expr[2])
+            if mm is not None:
+                mm_op, src_expr = mm
+                self.compile_expr(expr[1], 0)
+                self.emit(enc_r(OP_PUSH, 0, 0))
+                self.compile_expr(src_expr, 0)
+                self.emit(enc_r(OP_MOV, 3, 0))
+                self.emit(enc_r(OP_POP, 2, 0))
+                self.emit(enc_r(mm_op, 2, 3))
+                return
+            disp = self.match_disp(expr[1])
+            if disp is not None:
+                base, offset = disp
+                self.compile_expr(expr[2], 0)
+                self.emit(enc_r(OP_PUSH, 0, 0))
+                self.emit_atom(2, base)
+                self.emit(enc_r(OP_POP, 0, 0))
+                self.emit(enc_r_disp(OP_STXD, 0, 2, offset))
+                return
+            indexed = self.match_indexed(expr[1])
+            if indexed is not None:
+                base, index, shift = indexed
+                self.compile_expr(expr[2], 0)
+                self.emit(enc_r(OP_PUSH, 0, 0))
+                self.emit_atom(2, base)
+                self.emit_atom(1, index)
+                if shift:
+                    self.emit(enc_i(OP_SHL, 1, shift))
+                self.emit(enc_r(OP_POP, 0, 0))
+                self.emit(enc_r3(OP_STX, 0, 2, 1))
+                return
             self.compile_expr(expr[1], 0)
             self.emit(enc_r(OP_PUSH, 0, 0))
             self.compile_expr(expr[2], 0)
             self.emit(enc_r(OP_MOV, 1, 0))
             self.emit(enc_r(OP_POP, 0, 0))
             self.emit(enc_r(OP_ST_IND, 0, 1))
+            return
+
+        if op == "bit-not":
+            self.compile_expr(expr[1], 0)
+            self.emit(enc_r(OP_NOT, 0, 0))
+            return
+
+        if op in ("shl", "shr", "sar"):
+            if (
+                len(expr) != 3
+                or not isinstance(expr[2], int)
+                or isinstance(expr[2], bool)
+            ):
+                raise SyntaxError(f"{op}: сдвиг должен быть целым литералом")
+            shift_ops = {"shl": OP_SHL, "shr": OP_SHR, "sar": OP_SAR}
+            self.compile_expr(expr[1], 0)
+            self.emit(enc_i(shift_ops[op], 0, expr[2]))
+            return
+
+        if op == "get-sp":
+            self.emit(enc_i(OP_MFSR, 0, SR_SP))
+            return
+
+        if op == "set-sp":
+            self.compile_expr(expr[1], 0)
+            self.emit(enc_i(OP_MTSR, 0, SR_SP))
+            return
+
+        if op == "get-flags":
+            self.emit(enc_i(OP_MFSR, 0, SR_FLAGS))
+            return
+
+        if op == "set-flags":
+            self.compile_expr(expr[1], 0)
+            self.emit(enc_i(OP_MTSR, 0, SR_FLAGS))
+            return
+
+        if op == "loop":
+            if len(expr) < 3:
+                raise SyntaxError("loop: нужен счётчик и тело")
+            self.compile_expr(expr[1], 0)
+            self.emit(enc_r(OP_MOV, 2, 0))
+            self.emit(enc_i(OP_CMPI, 2, 0))
+            jle_end = self.emit(enc_j(OP_JLE, 0))
+            start = self.here()
+            self.emit(enc_r(OP_PUSH, 2, 0))
+            for stmt in expr[2:]:
+                self.compile_expr(stmt, 0)
+            self.emit(enc_r(OP_POP, 2, 0))
+            self.emit(enc_m(OP_LOOP, 2, start))
+            self.patch(jle_end, self.here())
+            self.emit(enc_i(OP_LDI, 0, 0))
             return
 
         if op == "buf":
@@ -504,30 +1008,42 @@ class CodeGen:
             return
 
         bin_ops = {
-            "+": OP_ADD,
-            "-": OP_SUB,
-            "*": OP_MUL,
-            "/": OP_DIV,
-            "%": OP_MOD,
-            "adc": OP_ADC,
-            "sbc": OP_SBC,
+            "+",
+            "-",
+            "*",
+            "/",
+            "%",
+            "adc",
+            "sbc",
+            "bit-and",
+            "bit-or",
+            "bit-xor",
         }
         if op in bin_ops:
             if len(expr) < 3:
                 raise SyntaxError(f"{op}: нужно минимум 2 аргумента")
-            self.compile_expr(expr[1], 0)
-            for arg in expr[2:]:
-                self.emit(enc_r(OP_PUSH, 0, 0))
-                self.compile_expr(arg, 0)
-                self.emit(enc_r(OP_MOV, 1, 0))
-                self.emit(enc_r(OP_POP, 0, 0))
-                self.emit(enc_r(bin_ops[op], 0, 1))
+            self.emit_binop(op, expr[1:], 0)
             return
 
         def cmp_setup() -> None:
-            self.compile_expr(expr[1], 0)
+            left, right = expr[1], expr[2]
+            if self.is_atom(left) and self.is_atom(right):
+                self.emit_atom(0, left)
+                addr: int | None
+                if isinstance(right, int) and not isinstance(right, bool):
+                    if IMM_MIN <= right <= IMM_MAX:
+                        self.emit(enc_i(OP_CMPI, 0, right))
+                        return
+                    addr = self.add_literal(right)
+                else:
+                    addr = self.atom_addr(right)
+                    if addr is None:
+                        raise SyntaxError(f"Некорректный операнд сравнения: {right!r}")
+                self.emit(enc_m(OP_CMP_M, 0, addr))
+                return
+            self.compile_expr(left, 0)
             self.emit(enc_r(OP_PUSH, 0, 0))
-            self.compile_expr(expr[2], 0)
+            self.compile_expr(right, 0)
             self.emit(enc_r(OP_MOV, 1, 0))
             self.emit(enc_r(OP_POP, 0, 0))
             self.emit(enc_r(OP_CMP, 0, 1))
@@ -555,12 +1071,7 @@ class CodeGen:
             return
 
         if op == ">":
-            self.compile_expr(expr[1], 0)
-            self.emit(enc_r(OP_PUSH, 0, 0))
-            self.compile_expr(expr[2], 0)
-            self.emit(enc_r(OP_MOV, 1, 0))
-            self.emit(enc_r(OP_POP, 0, 0))
-            self.emit(enc_r(OP_CMP, 0, 1))
+            cmp_setup()
             self.emit(enc_i(OP_LDI, 1, 0))
             jz = self.emit(enc_j(OP_JZ, 0))
             jl = self.emit(enc_j(OP_JL, 0))
@@ -615,7 +1126,7 @@ class CodeGen:
             self.emit(x & 0xFFFFFFFF)
 
 
-def write_listing(code: list[int], path: str) -> None:
+def write_listing(code: list[int], path: str, data: list[int] | None = None) -> None:
     with open(path, "w", encoding="utf-8") as f:
         addr = 0
         while addr < len(code) * WORD_BYTES:
@@ -633,6 +1144,14 @@ def write_listing(code: list[int], path: str) -> None:
                         f"0x{addr:04X} - 0x{code[addr // WORD_BYTES]:08X} - .word\n"
                     )
                     addr += WORD_BYTES
+
+        if data:
+            base = 0x0100
+            for idx, value in enumerate(data):
+                f.write(
+                    f"0x{base + idx * WORD_BYTES:04X} - "
+                    f"0x{value & 0xFFFFFFFF:08X} - .data\n"
+                )
 
 
 def write_ast(ast: list[Any], path: str) -> None:
@@ -674,7 +1193,7 @@ def main() -> None:
         f.write(binary)
 
     lst_path = sys.argv[2].replace(".bin", ".lst")
-    write_listing(code, lst_path)
+    write_listing(code, lst_path, data)
     print(f"Листинг сохранён в {lst_path}")
 
     print(f"OK: {len(code)} инструкций, {len(data)} слов данных.")

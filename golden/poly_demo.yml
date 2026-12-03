@@ -1,29 +1,110 @@
-algorithm: "poly_demo"
-source: |
-  (print-int (poly 1 (2 3) (4 5)))
+algorithm: poly_demo
+source: '(print-int (poly 1 (2 3) (4 5)))
+
   (print-char 32)
 
+
   (print-int (poly 10 (1 1) (2 2) (3 3) (4 4)))
+
   (print-char 10)
-expected_output: "27 40\n"
-expected_ticks: 4000
+
+  '
+expected_output: '27 40
+
+  '
+expected_ticks: 312
 expected_interrupts: 0
-machine_code_sha256: "c53be0e67f0600f37507a84716748fde04593c5365e433306c74447c5b455b31"
-listing_excerpt: |
-  0x18E0 - 0x16300000 - POP
-  0x18E4 - 0x1330012C - ST
-  0x18E8 - 0x11300120 - LD
-  0x18EC - 0x15300000 - PUSH
-  0x18F0 - 0x1000000A - LDI
-  0x18F4 - 0x15000000 - PUSH
-  0x18F8 - 0x16000000 - POP
-  0x18FC - 0x13000120 - ST
-  0x1900 - 0x47000164 - CALL
-  0x1904 - 0x16300000 - POP
-  0x1908 - 0x13300120 - ST
-  0x190C - 0x01000000 - HALT
-log_excerpt: |
-  tick=    1 | PC=0x180C | IF=1808 ID=---- EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
-  tick=    2 | PC=0x1810 | IF=180C ID=1808 EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
-  tick=  405 | PC=0x1914 | IF=1910 ID=190C EX=1908 WB=---- | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
-  tick=  406 | PC=0x1914 | IF=1910 ID=---- EX=---- WB=1908 | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+machine_code_sha256: 3167bef2eeb7d1e61d4b5e91ce32aa9f8faa79c340c37c45eb5fc3e90fdbd5fc
+listing_excerpt: '0x0858 - 0x26010000 - MUL
+
+  0x085C - 0x180001A4 - ADD_M
+
+  0x0860 - 0x13000198 - ST
+
+  0x0864 - 0x470003A4 - CALL
+
+  0x0868 - 0x13000194 - ST
+
+  0x086C - 0x40000768 - JMP
+
+  0x0870 - 0x40000878 - JMP
+
+  0x1358 - 0x15300000 - PUSH
+
+  0x135C - 0x70000002 - POLY
+
+  0x1360 - 0x00000001 - .word
+
+  0x1364 - 0x00000002 - .word
+
+  0x1368 - 0x00000003 - .word
+
+  0x136C - 0x00000004 - .word
+
+  0x1370 - 0x00000005 - .word
+
+  0x13F0 - 0x16300000 - POP
+
+  0x13F4 - 0x1330012C - ST
+
+  0x13F8 - 0x11300120 - LD
+
+  0x13FC - 0x15300000 - PUSH
+
+  0x1400 - 0x1000000A - LDI
+
+  0x1404 - 0x15000000 - PUSH
+
+  0x1408 - 0x16000000 - POP
+
+  0x140C - 0x13000120 - ST
+
+  0x1410 - 0x47000108 - CALL
+
+  0x1414 - 0x16300000 - POP
+
+  0x1418 - 0x13300120 - ST
+
+  0x141C - 0x01000000 - HALT
+
+  0x0130 - 0x80000000 - .data
+
+  0x0134 - 0x0000002D - .data
+
+  0x0138 - 0x00000032 - .data
+
+  '
+dmem_excerpt: '0x00130 - 0x80000000
+
+  0x00134 - 0x0000002D
+
+  0x00138 - 0x00000032
+
+  0x0013C - 0x00000031
+
+  0x00140 - 0x00000034
+
+  '
+log_excerpt: 'tick=    1 | PC=0x131C | IF=1318 ID=---- EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=    2 | PC=0x1320 | IF=131C ID=1318 EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=  311 | PC=0x1424 | IF=1420 ID=141C EX=1418 WB=---- | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=  312 | PC=0x1424 | IF=1420 ID=---- EX=---- WB=1418 | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  '
+mc_log_excerpt: 'tick=   1 | state=FETCH1    | PC=0x1318 | IR=0x00000000 | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   2 | state=FETCH2    | PC=0x1318 | IR=0x100001FC | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   3 | state=DECODE    | PC=0x1318 | IR=0x100001FC | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   4 | state=EXEC      | PC=0x131C | IR=0x100001FC | R0=508 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   5 | state=WB        | PC=0x131C | IR=0x100001FC | R0=508 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=  90 | state=WAIT_EXEC | PC=0x1374 | IR=0x70000002 | R0=27 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  '
+ticks_no_pipeline: 1134

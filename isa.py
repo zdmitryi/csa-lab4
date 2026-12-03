@@ -47,6 +47,41 @@ OP_IRET = 0x62
 
 OP_POLY = 0x70
 
+OP_ADD_M = 0x18
+OP_ADD_MM = 0x1F
+OP_SUB_M = 0x19
+OP_MUL_M = 0x1A
+OP_CMP_M = 0x1B
+OP_AND_M = 0x1C
+OP_OR_M = 0x1D
+OP_XOR_M = 0x1E
+OP_SUB_MM = 0x77
+
+OP_LDX = 0x80
+OP_STX = 0x81
+OP_ADDX = 0x82
+OP_CMPX = 0x83
+OP_LDXD = 0x84
+OP_STXD = 0x85
+OP_ADDXD = 0x86
+OP_SHL = 0x87
+OP_SHR = 0x88
+OP_SAR = 0x89
+
+OP_LOOP = 0x90
+OP_PUSHALL = 0x91
+OP_POPALL = 0x92
+OP_MFSR = 0x93
+OP_MTSR = 0x94
+
+SR_SP = 0
+SR_FLAGS = 1
+
+PORT_IN = 0
+PORT_OUT = 1
+PORT_IN_STATUS = 2
+PORT_OUT_DEBUG = 3
+
 
 def enc_r(op: int, rd: int, rs: int) -> int:
     return (op << 24) | ((rd & 0xF) << 20) | ((rs & 0xF) << 16)
@@ -62,3 +97,11 @@ def enc_m(op: int, rd: int, addr: int) -> int:
 
 def enc_j(op: int, addr: int) -> int:
     return (op << 24) | (addr & 0xFFFFFF)
+
+
+def enc_r3(op: int, rd: int, rs: int, rt: int) -> int:
+    return (op << 24) | ((rd & 0xF) << 20) | ((rs & 0xF) << 16) | ((rt & 0xF) << 12)
+
+
+def enc_r_disp(op: int, rd: int, rs: int, disp: int) -> int:
+    return (op << 24) | ((rd & 0xF) << 20) | ((rs & 0xF) << 16) | (disp & 0xFFFF)

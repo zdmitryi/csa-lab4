@@ -1,56 +1,67 @@
-algorithm: "sort"
-source: |
-  (setq n (read-int-line))
-  (setq data (buf 64))
+algorithm: sort
+source: "(setq n (read-int-line))\n(setq data (buf 64))\n\n(for i 0 n (mem-set (+ data (* i 4)) (read-int-line)))\n\n(for i 0 n\n  (for j 0 (- n 1)\n    (if (> (mem-get (+ data (* j 4))) (mem-get (+ data (* (+ j 1) 4))))\n        (do\n          (setq t (mem-get (+ data (* j 4))))\n          (mem-set (+ data (* j 4)) (mem-get (+ data (* (+ j 1) 4))))\n          (mem-set (+ data (* (+ j 1) 4)) t)))))\n\n(for i 0 n\n  (do\n    (print-int (mem-get (+ data (* i 4))))\n    (if (< i (- n 1)) (print-char 32))))\n(print-char 10)\n"
+input_schedule: '5
 
-  (setq i 0)
-  (while (< i n)
-    (do
-      (mem-set (+ data (* i 4)) (read-int-line))
-      (setq i (+ i 1))))
+  3
 
-  (setq i 0)
-  (while (< i n)
-    (do
-      (setq j 0)
-      (while (< j (- n 1))
-        (do
-          (if (> (mem-get (+ data (* j 4))) (mem-get (+ data (* (+ j 1) 4))))
-              (do
-                (setq t (mem-get (+ data (* j 4))))
-                (mem-set (+ data (* j 4)) (mem-get (+ data (* (+ j 1) 4))))
-                (mem-set (+ data (* (+ j 1) 4)) t)))
-          (setq j (+ j 1))))
-      (setq i (+ i 1))))
+  1
 
-  (setq i 0)
-  (while (< i n)
-    (do
-      (print-int (mem-get (+ data (* i 4))))
-      (if (< i (- n 1)) (print-char 32))
-      (setq i (+ i 1))))
-  (print-char 10)
-input_schedule: "5\n3\n1\n4\n2\n5\n"
-expected_output: "1 2 3 4 5\n"
-expected_ticks: 45000
+  4
+
+  2
+
+  5
+
+  '
+expected_output: '1 2 3 4 5
+
+  '
+expected_ticks: 12893
 expected_interrupts: 13
-machine_code_sha256: "5e5077c65a07661c3defc86189e0f800f3948b7e149228c3e47d2f020f9ee826"
-listing_excerpt: |
-  0x1C80 - 0x40001B74 - JMP
-  0x1C84 - 0x10000000 - LDI
-  0x1C88 - 0x11300120 - LD
-  0x1C8C - 0x15300000 - PUSH
-  0x1C90 - 0x1000000A - LDI
-  0x1C94 - 0x15000000 - PUSH
-  0x1C98 - 0x16000000 - POP
-  0x1C9C - 0x13000120 - ST
-  0x1CA0 - 0x47000164 - CALL
-  0x1CA4 - 0x16300000 - POP
-  0x1CA8 - 0x13300120 - ST
-  0x1CAC - 0x01000000 - HALT
-log_excerpt: |
-  tick=    1 | PC=0x180C | IF=1808 ID=---- EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
-  tick=    2 | PC=0x1810 | IF=180C ID=1808 EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
-  tick=   19 | INTR accepted -> PC=0x03C0 depth=1 saved_pc=0x0854
-  tick=14467 | PC=0x1CB4 | IF=1CB0 ID=1CAC EX=1CA8 WB=---- | R0=10 R1=0 R2=0 R3=0 | Z=1 N=0 C=0 | INTR=off pend=0
-  tick=14468 | PC=0x1CB4 | IF=1CB0 ID=---- EX=---- WB=1CA8 | R0=10 R1=0 R2=0 R3=0 | Z=1 N=0 C=0 | INTR=off pend=0
+machine_code_sha256: 9548e0eb203b98980743ba802dd0ed1c6a6041f410b6d7aaaa4dc3384a549f68
+listing_excerpt: '0x1628 - 0x90201584 - LOOP
+
+  0x162C - 0x10000000 - LDI
+
+  0x1630 - 0x11300130 - LD
+
+  0x1634 - 0x15300000 - PUSH
+
+  0x1638 - 0x1000000A - LDI
+
+  0x163C - 0x15000000 - PUSH
+
+  0x1640 - 0x16000000 - POP
+
+  0x1644 - 0x13000130 - ST
+
+  0x1648 - 0x47000108 - CALL
+
+  0x164C - 0x16300000 - POP
+
+  0x1650 - 0x13300130 - ST
+
+  0x1654 - 0x01000000 - HALT
+
+  '
+dmem_excerpt: '0x00100 - 0x00000005
+
+  0x00104 - 0x00000005
+
+  0x00108 - 0x00000004
+
+  0x0010C - 0x00000005
+
+  0x00118 - 0x0000000A
+
+  '
+log_excerpt: 'tick=    1 | PC=0x131C | IF=1318 ID=---- EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=    2 | PC=0x1320 | IF=131C ID=1318 EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=12892 | PC=0x165C | IF=1658 ID=1654 EX=1650 WB=---- | R0=10 R1=0 R2=0 R3=0 | Z=1 N=0 C=0 | INTR=off pend=0
+
+  tick=12893 | PC=0x165C | IF=1658 ID=---- EX=---- WB=1650 | R0=10 R1=0 R2=0 R3=0 | Z=1 N=0 C=0 | INTR=off pend=0
+
+  '
+ticks_no_pipeline: 18016

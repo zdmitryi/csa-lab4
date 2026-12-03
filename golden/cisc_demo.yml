@@ -1,0 +1,138 @@
+algorithm: cisc_demo
+source: "(print-str \"CISC\")\n(print-char 32)\n\n(setq a 40)\n(setq b 2)\n(print-int (+ a b))\n(print-char 32)\n\n(print-int (* a 4))\n(print-char 32)\n\n(setq data (buf 8))\n(mem-set (+ data (* 1 4)) 65)\n(mem-set (+ data 8) 66)\n(print-int (mem-get (+ data (* 1 4))))\n(print-int (mem-get (+ data 8)))\n(print-char 32)\n\n(setq x 10)\n(print-int (bit-and x 12))\n(print-char 32)\n(print-int (bit-or x 3))\n(print-char 32)\n(print-int (bit-xor x 5))\n(print-char 32)\n(print-int (bit-not 0))\n(print-char 10)\n\n(setq cell (buf 4))\n(mem-set (+ cell 0) 10)\n(mem-set (+ cell 4) 25)\n(mem-set (+ cell 0) (+ (mem-get (+ cell 0)) (mem-get (+ cell 4))))\n(print-int (mem-get (+ cell 0)))\n(print-char 32)\n(mem-set (+ cell 0) (- (mem-get (+ cell 0)) (mem-get (+ cell 4))))\n(print-int (mem-get (+ cell 0)))\n(print-char 10)\n\n(loop ((i 0))\n  (if (< i 3)\n      (do\n        (print-char 46)\n        (recur (+ i 1)))\n      0))\n(print-char 10)\n\n(setq sp0 (get-sp))\n(set-sp sp0)\n(print-int (get-sp))\n\
+  (print-char 10)\n"
+input_schedule: []
+expected_output: 'CISC 42 160 6566 8 11 15 -1
+
+  35 10
+
+  ...
+
+  1048572
+
+  '
+expected_ticks: 2508
+expected_interrupts: 0
+expected_overrun: 0
+machine_code_sha256: 37e17912235b6c9c2182ee06496180d02ae56daa8a3cfffff9a5fe85cda5df21
+listing_excerpt: '0x0858 - 0x26010000 - MUL
+
+  0x085C - 0x180001A8 - ADD_M
+
+  0x0860 - 0x1300019C - ST
+
+  0x0864 - 0x470003A4 - CALL
+
+  0x0868 - 0x13000198 - ST
+
+  0x086C - 0x40000768 - JMP
+
+  0x0870 - 0x40000878 - JMP
+
+  0x16A8 - 0x16200000 - POP
+
+  0x16AC - 0x1F230000 - ADD_MM
+
+  0x16B0 - 0x11300130 - LD
+
+  0x16B4 - 0x15300000 - PUSH
+
+  0x16B8 - 0x11000654 - LD
+
+  0x16BC - 0x84000000 - LDXD
+
+  0x16C0 - 0x15000000 - PUSH
+
+  0x1714 - 0x16200000 - POP
+
+  0x1718 - 0x77230000 - SUB_MM
+
+  0x171C - 0x11300130 - LD
+
+  0x1720 - 0x15300000 - PUSH
+
+  0x1724 - 0x11000654 - LD
+
+  0x1728 - 0x84000000 - LDXD
+
+  0x172C - 0x15000000 - PUSH
+
+  0x17F4 - 0x13300124 - ST
+
+  0x17F8 - 0x93000000 - MFSR
+
+  0x17FC - 0x13000658 - ST
+
+  0x1800 - 0x11000658 - LD
+
+  0x1804 - 0x94000000 - MTSR
+
+  0x1808 - 0x11300130 - LD
+
+  0x180C - 0x15300000 - PUSH
+
+  0x1824 - 0x16300000 - POP
+
+  0x1828 - 0x13300130 - ST
+
+  0x182C - 0x11300124 - LD
+
+  0x1830 - 0x15300000 - PUSH
+
+  0x1834 - 0x1000000A - LDI
+
+  0x1838 - 0x15000000 - PUSH
+
+  0x183C - 0x16000000 - POP
+
+  0x1840 - 0x13000124 - ST
+
+  0x1844 - 0x47000108 - CALL
+
+  0x1848 - 0x16300000 - POP
+
+  0x184C - 0x13300124 - ST
+
+  0x1850 - 0x01000000 - HALT
+
+  0x0134 - 0x80000000 - .data
+
+  0x0138 - 0x0000002D - .data
+
+  0x013C - 0x00000032 - .data
+
+  '
+dmem_excerpt: '0x00100 - 0x00000003
+
+  0x0012C - 0x00000004
+
+  0x00134 - 0x80000000
+
+  0x00138 - 0x0000002D
+
+  0x0013C - 0x00000032
+
+  '
+log_excerpt: 'tick=    1 | PC=0x131C | IF=1318 ID=---- EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=    2 | PC=0x1320 | IF=131C ID=1318 EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 2507 | PC=0x1858 | IF=1854 ID=1850 EX=184C WB=---- | R0=10 R1=2 R2=1604 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 2508 | PC=0x1858 | IF=1854 ID=---- EX=---- WB=184C | R0=10 R1=2 R2=1604 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  '
+mc_log_excerpt: 'tick=   1 | state=FETCH1    | PC=0x1318 | IR=0x00000000 | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   2 | state=FETCH2    | PC=0x1318 | IR=0x10000200 | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   3 | state=DECODE    | PC=0x1318 | IR=0x10000200 | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   4 | state=EXEC      | PC=0x131C | IR=0x10000200 | R0=512 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   5 | state=WB        | PC=0x131C | IR=0x10000200 | R0=512 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=6210 | state=WAIT_MEM  | PC=0x16B0 | IR=0x1F230000 | R0=1608 R1=1 R2=1604 R3=1608 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  '
+ticks_no_pipeline: 9497

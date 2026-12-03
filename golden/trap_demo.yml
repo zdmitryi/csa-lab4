@@ -1,48 +1,62 @@
-algorithm: "trap_demo"
-source: |
-  (setq eof 0)
-  (setq nested 0)
+algorithm: trap_demo
+source: "(setq eof 0)\n(setq nested 0)\n\n(defun on-input ()\n  (do\n    (setq c (in 0))\n    (if (= c -1)\n        (setq eof 1)\n        (do\n          (out 1 c)\n          (if (= c 65)\n              (do\n                (ei)\n                (loop () (if (= nested 0) (recur) 0))\n                (out 1 62))\n              (setq nested 1))))))\n\n(interrupt-handler on-input 0)\n\n(loop () (if (= eof 0) (recur) 0))\n(print-char 10)\n"
+input_schedule:
+- - 10
+  - A
+- - 1000
+  - B
+- - 3000
+  - EOF
+expected_output: 'AB>
 
-  (defun on-input ()
-    (do
-      (setq c (in 0))
-      (if (= c -1)
-          (setq eof 1)
-          (do
-            (out 1 c)
-            (if (= c 65)
-                (do
-                  (ei)
-                  (while (= nested 0) (do))
-                  (out 1 62))
-                (setq nested 1))))))
-
-  (interrupt-handler on-input 0)
-
-  (while (= eof 0) (do))
-  (print-char 10)
-input_schedule: [[10, "A"], [1000, "B"], [3000, "EOF"]]
-expected_output: "AB>\n"
-expected_ticks: 6000
+  '
+expected_ticks: 3062
 expected_interrupts: 3
 expected_overrun: 0
-machine_code_sha256: "e400ea3f2ebd74da96250b870a65307011f42638b1c42d7f6159a37c7665e890"
-listing_excerpt: |
-  0x197C - 0x40001948 - JMP
-  0x1980 - 0x10000000 - LDI
-  0x1984 - 0x11300120 - LD
-  0x1988 - 0x15300000 - PUSH
-  0x198C - 0x1000000A - LDI
-  0x1990 - 0x15000000 - PUSH
-  0x1994 - 0x16000000 - POP
-  0x1998 - 0x13000120 - ST
-  0x199C - 0x47000164 - CALL
-  0x19A0 - 0x16300000 - POP
-  0x19A4 - 0x13300120 - ST
-  0x19A8 - 0x01000000 - HALT
-log_excerpt: |
-  tick=    1 | PC=0x1900 | IF=18FC ID=---- EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
-  tick=    2 | PC=0x1904 | IF=1900 ID=18FC EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
-  tick=   23 | INTR accepted -> PC=0x1808 depth=1 saved_pc=0x194C
-  tick= 3076 | PC=0x19B0 | IF=19AC ID=19A8 EX=19A4 WB=---- | R0=10 R1=0 R2=0 R3=0 | Z=1 N=0 C=0 | INTR=off pend=0
-  tick= 3077 | PC=0x19B0 | IF=19AC ID=---- EX=---- WB=19A4 | R0=10 R1=0 R2=0 R3=0 | Z=1 N=0 C=0 | INTR=off pend=0
+machine_code_sha256: cf7f913650729385714ff62df6c6e503fc1a56ef2a32e9cc9d8192fdcd2a7b17
+listing_excerpt: '0x1434 - 0x4000143C - JMP
+
+  0x1438 - 0x10000000 - LDI
+
+  0x143C - 0x11300120 - LD
+
+  0x1440 - 0x15300000 - PUSH
+
+  0x1444 - 0x1000000A - LDI
+
+  0x1448 - 0x15000000 - PUSH
+
+  0x144C - 0x16000000 - POP
+
+  0x1450 - 0x13000120 - ST
+
+  0x1454 - 0x47000108 - CALL
+
+  0x1458 - 0x16300000 - POP
+
+  0x145C - 0x13300120 - ST
+
+  0x1460 - 0x01000000 - HALT
+
+  '
+dmem_excerpt: '0x00130 - 0x80000000
+
+  0x00134 - 0x0000002D
+
+  0x00138 - 0x00000032
+
+  0x0013C - 0x00000031
+
+  0x00140 - 0x00000034
+
+  '
+log_excerpt: 'tick=    1 | PC=0x13C8 | IF=13C4 ID=---- EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=    2 | PC=0x13CC | IF=13C8 ID=13C4 EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 3061 | PC=0x1468 | IF=1464 ID=1460 EX=145C WB=---- | R0=10 R1=0 R2=0 R3=0 | Z=1 N=0 C=0 | INTR=off pend=0
+
+  tick= 3062 | PC=0x1468 | IF=1464 ID=---- EX=---- WB=145C | R0=10 R1=0 R2=0 R3=0 | Z=1 N=0 C=0 | INTR=off pend=0
+
+  '
+ticks_no_pipeline: 3196
