@@ -14,7 +14,7 @@ expected_output: 'CISC 42 160 6566 8 11 15 -1
 expected_ticks: 2508
 expected_interrupts: 0
 expected_overrun: 0
-machine_code_sha256: 37e17912235b6c9c2182ee06496180d02ae56daa8a3cfffff9a5fe85cda5df21
+machine_code: bin/cisc_demo.bin
 listing_excerpt: '0x0858 - 0x26010000 - MUL
 
   0x085C - 0x180001A8 - ADD_M

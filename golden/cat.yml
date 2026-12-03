@@ -8,7 +8,7 @@ expected_output: 'Hello
   '
 expected_ticks: 6086
 expected_interrupts: 7
-machine_code_sha256: b7f8766dfeac233d1542f1bbf40c85357fded64bf1d590763bc485bbe8143e27
+machine_code: bin/cat.bin
 listing_excerpt: '0x136C - 0x10100000 - LDI
 
   0x1370 - 0x17010000 - MOV

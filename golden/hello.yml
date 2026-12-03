@@ -9,7 +9,7 @@ expected_output: 'Hello, world!
 
   '
 expected_ticks: 1583
-machine_code_sha256: c86a101f6cfda8b305903b621b81668ec58d97c566efc9f0361d962805d59714
+machine_code: bin/hello.bin
 listing_excerpt: '0x1370 - 0x16300000 - POP
 
   0x1374 - 0x13300124 - ST

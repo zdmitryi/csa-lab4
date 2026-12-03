@@ -14,7 +14,7 @@ expected_output: '27 40
   '
 expected_ticks: 312
 expected_interrupts: 0
-machine_code_sha256: 3167bef2eeb7d1e61d4b5e91ce32aa9f8faa79c340c37c45eb5fc3e90fdbd5fc
+machine_code: bin/poly_demo.bin
 listing_excerpt: '0x0858 - 0x26010000 - MUL
 
   0x085C - 0x180001A4 - ADD_M

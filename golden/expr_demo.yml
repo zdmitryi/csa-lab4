@@ -5,7 +5,7 @@ expected_output: 'T 2 10 13 2 15 120 55
   '
 expected_ticks: 1603
 expected_interrupts: 0
-machine_code_sha256: 8d000a35adb8009e0f1257c48a26bbe6e028c989b3553c38ee03e6035a986dbd
+machine_code: bin/expr_demo.bin
 listing_excerpt: '0x175C - 0x16300000 - POP
 
   0x1760 - 0x13300138 - ST

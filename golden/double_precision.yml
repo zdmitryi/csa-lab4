@@ -41,7 +41,7 @@ expected_output: '256 12
   '
 expected_ticks: 651
 expected_interrupts: 0
-machine_code_sha256: a9c972fe185edb3de9459c8d60920855e6b46c0c9f3faee073710528e093b5d4
+machine_code: bin/double_precision.bin
 listing_excerpt: '0x14A8 - 0x16300000 - POP
 
   0x14AC - 0x1330012C - ST

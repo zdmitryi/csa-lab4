@@ -1,5 +1,4 @@
 import contextlib
-import hashlib
 import os
 import re
 import subprocess
@@ -87,6 +86,13 @@ def write_schedule(path: str, events: list[tuple[int, int]]) -> None:
             f.write(f"{tick} {encode_value(value)}\n")
 
 
+def golden_bin_path(test: dict[str, Any]) -> str:
+    relative = test.get("machine_code")
+    if not isinstance(relative, str) or not relative:
+        raise ValueError("в эталоне нет поля machine_code с путём к .bin")
+    return os.path.join(HERE, "golden", relative)
+
+
 def parse_stats(stderr: str) -> tuple[int | None, int | None, int | None]:
     ticks = None
     intr = None
@@ -102,7 +108,7 @@ def parse_stats(stderr: str) -> tuple[int | None, int | None, int | None]:
     return ticks, intr, overrun
 
 
-def run_test(yaml_file: str, tmpdir: str) -> bool:
+def run_test(yaml_file: str, tmpdir: str, update_code: bool = False) -> bool:
     with open(yaml_file, encoding="utf-8") as f:
         test: dict[str, Any] = yaml.safe_load(f)
 
@@ -129,13 +135,30 @@ def run_test(yaml_file: str, tmpdir: str) -> bool:
         print(f"ОШИБКА ТРАНСЛЯЦИИ:\n{result.stdout}\n{result.stderr}")
         return False
 
-    expected_sha = test.get("machine_code_sha256")
-    if expected_sha:
-        with open(bin_path, "rb") as bf:
-            digest = hashlib.sha256(bf.read()).hexdigest()
-        if digest != expected_sha:
-            print(f"{FAIL} ТЕСТ ПРОВАЛЕН: машинный код изменился")
-            return False
+    with open(bin_path, "rb") as bf:
+        machine_code = bf.read()
+
+    golden_bin = golden_bin_path(test)
+
+    if update_code:
+        os.makedirs(os.path.dirname(golden_bin), exist_ok=True)
+        with open(golden_bin, "wb") as out:
+            out.write(machine_code)
+        print(f"{OK} {os.path.relpath(golden_bin, HERE)} обновлён")
+
+    if not os.path.exists(golden_bin):
+        print(f"{FAIL} ТЕСТ ПРОВАЛЕН: нет файла {os.path.relpath(golden_bin, HERE)}")
+        return False
+
+    with open(golden_bin, "rb") as gf:
+        expected_code = gf.read()
+
+    if machine_code != expected_code:
+        print(
+            f"{FAIL} ТЕСТ ПРОВАЛЕН: машинный код не совпадает "
+            f"({len(machine_code)} байт получено, {len(expected_code)} в эталоне)"
+        )
+        return False
 
     listing_excerpt = test.get("listing_excerpt")
     if listing_excerpt:
@@ -153,7 +176,6 @@ def run_test(yaml_file: str, tmpdir: str) -> bool:
         schedule_path = os.path.join(tmpdir, f"{name}.sched")
         write_schedule(schedule_path, events)
 
-    print("Симуляция...")
     log_path = os.path.join(tmpdir, f"{name}.log")
     dmem_path = os.path.join(tmpdir, f"{name}.dmem")
     cmd = [sys.executable, os.path.join(HERE, "machine.py"), bin_path]
@@ -330,6 +352,7 @@ def run_test(yaml_file: str, tmpdir: str) -> bool:
 
 
 def main() -> int:
+    update_code = "--update-code" in sys.argv[1:]
     test_dir = os.path.join(HERE, "golden")
     passed = 0
     failed = 0
@@ -339,10 +362,13 @@ def main() -> int:
             if not filename.endswith(".yml"):
                 continue
             yaml_file = os.path.join(test_dir, filename)
-            if run_test(yaml_file, tmpdir):
+            if run_test(yaml_file, tmpdir, update_code):
                 passed += 1
             else:
                 failed += 1
+
+    if update_code:
+        print(f"\nЭталоны обновлены: {passed} файлов")
 
     print(f"\nИтог: {passed} пройдено, {failed} провалено")
     return 0 if failed == 0 else 1

@@ -13,7 +13,7 @@ expected_output: 'AB>
 expected_ticks: 3062
 expected_interrupts: 3
 expected_overrun: 0
-machine_code_sha256: cf7f913650729385714ff62df6c6e503fc1a56ef2a32e9cc9d8192fdcd2a7b17
+machine_code: bin/trap_demo.bin
 listing_excerpt: '0x1434 - 0x4000143C - JMP
 
   0x1438 - 0x10000000 - LDI

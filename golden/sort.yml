@@ -18,7 +18,7 @@ expected_output: '1 2 3 4 5
   '
 expected_ticks: 12893
 expected_interrupts: 13
-machine_code_sha256: 9548e0eb203b98980743ba802dd0ed1c6a6041f410b6d7aaaa4dc3384a549f68
+machine_code: bin/sort.bin
 listing_excerpt: '0x1628 - 0x90201584 - LOOP
 
   0x162C - 0x10000000 - LDI

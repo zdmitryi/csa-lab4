@@ -23,7 +23,7 @@ expected_output: '0 A-1 B
 expected_ticks: 198
 expected_interrupts: 0
 expected_overrun: 0
-machine_code_sha256: 7099bb460e037c06e37fee0df0b37c1600087caca30e03b709513052e0b571f3
+machine_code: bin/port_demo.bin
 listing_excerpt: '0x010C - 0x51000001 - OUT
 
   0x01D8 - 0x51000001 - OUT

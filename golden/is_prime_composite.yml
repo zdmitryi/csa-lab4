@@ -7,7 +7,7 @@ expected_output: '0
 
   '
 expected_ticks: 3405
-machine_code_sha256: f6630041721fd8e71779ac9d479083bde6ae7a64213b72779ec186c513da89cc
+machine_code: bin/is_prime_composite.bin
 listing_excerpt: '0x149C - 0x16300000 - POP
 
   0x14A0 - 0x1330012C - ST

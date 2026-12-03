@@ -10,7 +10,7 @@ expected_output: '   42
 
   '
 expected_ticks: 7712
-machine_code_sha256: 256670a4c43be3ff03a8f83ddf07cabb82eecc67fa6144de93e5aac1410f166e
+machine_code: bin/format_string_width.bin
 listing_excerpt: '0x1AC0 - 0x16300000 - POP
 
   0x1AC4 - 0x13300124 - ST

@@ -8,7 +8,7 @@ expected_output: 'What is your name? Hello, World!
   '
 expected_ticks: 7001
 expected_interrupts: 7
-machine_code_sha256: 8af578be198d0b7775a4d9b783609d51afc92948c805abe9a903607da07a90f2
+machine_code: bin/hello_user_name.bin
 listing_excerpt: '0x1474 - 0x16300000 - POP
 
   0x1478 - 0x13300124 - ST

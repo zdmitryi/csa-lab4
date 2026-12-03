@@ -4,7 +4,7 @@ expected_output: '338350
 
   '
 expected_ticks: 5208
-machine_code_sha256: 55b9f5bf30cc783843510678cbeb57b231ef363995cc33664f5d191a644fe834
+machine_code: bin/pipeline_demo.bin
 listing_excerpt: '0x1418 - 0x16300000 - POP
 
   0x141C - 0x13300134 - ST
