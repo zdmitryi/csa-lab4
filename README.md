@@ -968,35 +968,35 @@ python machine.py golden/bin/hello.bin
 
 ### Обязательные алгоритмы
 
-| Алгоритм | Исходный код | Golden test | Такты | Лимит | Прерываний | Что проверяет |
+| Алгоритм | Исходный код | Golden test | Такты | Прерываний | Что проверяет |
 |---|---|---|---:|---:|---:|---|
-| `hello` | [`examples/hello.lisp`](examples/hello.lisp) | [`golden/hello.yml`](golden/hello.yml) | 1583 | 1583 | 0 | Печать `Hello, world!` |
-| `cat` | [`examples/cat.lisp`](examples/cat.lisp) | [`golden/cat.yml`](golden/cat.yml) | 6086 | 6086 | 7 | Эхо ввода до EOF через trap |
+| `hello` | [`examples/hello.lisp`](examples/hello.lisp) | [`golden/hello.yml`](golden/hello.yml) | 1583 | 0 | Печать `Hello, world!` |
+| `cat` | [`examples/cat.lisp`](examples/cat.lisp) | [`golden/cat.yml`](golden/cat.yml) | 6086 | 7 | Эхо ввода до EOF через trap |
 | `hello_user_name` | [`examples/hello_user_name.lisp`](examples/hello_user_name.lisp) | [`golden/hello_user_name.yml`](golden/hello_user_name.yml) | 7001 | 7001 | 7 | Диалог: вопрос, ввод имени, приветствие |
-| `sort` | [`examples/sort.lisp`](examples/sort.lisp) | [`golden/sort.yml`](golden/sort.yml) | 12893 | 12893 | 13 | Загрузка списка чисел и пузырьковая сортировка |
-| `double_precision` | [`examples/double_precision.lisp`](examples/double_precision.lisp) | [`golden/double_precision.yml`](golden/double_precision.yml) | 651 | 651 | 0 | 64-битные `ADC`/`SBC` на 32-битном слове |
-| `is_prime` | [`examples/is_prime.lisp`](examples/is_prime.lisp) | [`golden/is_prime.yml`](golden/is_prime.yml) | 2518 | 2518 | 3 | Простое число `17` -> `1` |
-| `is_prime_composite` | [`examples/is_prime.lisp`](examples/is_prime.lisp) | [`golden/is_prime_composite.yml`](golden/is_prime_composite.yml) | 3405 | 3405 | 4 | Составное число `100` -> `0` |
-| `is_prime_edge` | [`examples/is_prime.lisp`](examples/is_prime.lisp) | [`golden/is_prime_edge.yml`](golden/is_prime_edge.yml) | 1318 | 1318 | 2 | Граничное значение `1` -> `0` |
-| `format_string` | [`examples/format_string.lisp`](examples/format_string.lisp) | [`golden/format_string.yml`](golden/format_string.yml) | 11771 | 11771 | 12 | `%d` |
-| `format_string_width` | [`examples/format_string.lisp`](examples/format_string.lisp) | [`golden/format_string_width.yml`](golden/format_string_width.yml) | 7712 | 7712 | 8 | `%5d` |
-| `format_string_align` | [`examples/format_string.lisp`](examples/format_string.lisp) | [`golden/format_string_align.yml`](golden/format_string_align.yml) | 8718 | 8718 | 9 | `%-5d` |
-| `format_string_plain` | [`examples/format_string.lisp`](examples/format_string.lisp) | [`golden/format_string_plain.yml`](golden/format_string_plain.yml) | 12709 | 12709 | 11 | Строка без спецификаторов |
-| `format_string_multi` | [`examples/format_string.lisp`](examples/format_string.lisp) | [`golden/format_string_multi.yml`](golden/format_string_multi.yml) | 22569 | 22569 | 22 | Несколько `%d` |
-| `format_string_negative` | [`examples/format_string.lisp`](examples/format_string.lisp) | [`golden/format_string_negative.yml`](golden/format_string_negative.yml) | 22534 | 22534 | 22 | Отрицательные числа и `INT32_MIN` |
-| `format_string_error` | [`examples/format_string.lisp`](examples/format_string.lisp) | [`golden/format_string_error.yml`](golden/format_string_error.yml) | 8807 | 8807 | 9 | Ошибка ввода -> `-1` |
+| `sort` | [`examples/sort.lisp`](examples/sort.lisp) | [`golden/sort.yml`](golden/sort.yml) | 12893 | 13 | Загрузка списка чисел и пузырьковая сортировка |
+| `double_precision` | [`examples/double_precision.lisp`](examples/double_precision.lisp) | [`golden/double_precision.yml`](golden/double_precision.yml) | 651 | 0 | 64-битные `ADC`/`SBC` на 32-битном слове |
+| `is_prime` | [`examples/is_prime.lisp`](examples/is_prime.lisp) | [`golden/is_prime.yml`](golden/is_prime.yml) | 2518 | 3 | Простое число `17` -> `1` |
+| `is_prime_composite` | [`examples/is_prime.lisp`](examples/is_prime.lisp) | [`golden/is_prime_composite.yml`](golden/is_prime_composite.yml) | 3405 | 4 | Составное число `100` -> `0` |
+| `is_prime_edge` | [`examples/is_prime.lisp`](examples/is_prime.lisp) | [`golden/is_prime_edge.yml`](golden/is_prime_edge.yml) | 1318 | 2 | Граничное значение `1` -> `0` |
+| `format_string` | [`examples/format_string.lisp`](examples/format_string.lisp) | [`golden/format_string.yml`](golden/format_string.yml) | 11771 | 12 | `%d` |
+| `format_string_width` | [`examples/format_string.lisp`](examples/format_string.lisp) | [`golden/format_string_width.yml`](golden/format_string_width.yml) | 7712 | 8 | `%5d` |
+| `format_string_align` | [`examples/format_string.lisp`](examples/format_string.lisp) | [`golden/format_string_align.yml`](golden/format_string_align.yml) | 8718 | 9 | `%-5d` |
+| `format_string_plain` | [`examples/format_string.lisp`](examples/format_string.lisp) | [`golden/format_string_plain.yml`](golden/format_string_plain.yml) | 12709 | 11 | Строка без спецификаторов |
+| `format_string_multi` | [`examples/format_string.lisp`](examples/format_string.lisp) | [`golden/format_string_multi.yml`](golden/format_string_multi.yml) | 22569 | 22 | Несколько `%d` |
+| `format_string_negative` | [`examples/format_string.lisp`](examples/format_string.lisp) | [`golden/format_string_negative.yml`](golden/format_string_negative.yml) | 22534 | 22 | Отрицательные числа и `INT32_MIN` |
+| `format_string_error` | [`examples/format_string.lisp`](examples/format_string.lisp) | [`golden/format_string_error.yml`](golden/format_string_error.yml) | 8807 | 9 | Ошибка ввода -> `-1` |
 
 ### Дополнительные алгоритмы
 
-| Алгоритм | Исходный код | Golden test | Такты | Лимит | Прерываний | Что проверяет |
+| Алгоритм | Исходный код | Golden test | Такты | Прерываний | Что проверяет |
 |---|---|---|---:|---:|---:|---|
-| `poly_demo` | [`examples/poly_demo.lisp`](examples/poly_demo.lisp) | [`golden/poly_demo.yml`](golden/poly_demo.yml) | 312 | 312 | 0 | `POLY` с 2 и 4 парами |
-| `pipeline_demo` | [`examples/pipeline_demo.lisp`](examples/pipeline_demo.lisp) | [`golden/pipeline_demo.yml`](golden/pipeline_demo.yml) | 5208 | 5208 | 0 | Конвейер быстрее многотактной модели |
-| `trap_demo` | [`examples/trap_demo.lisp`](examples/trap_demo.lisp) | [`golden/trap_demo.yml`](golden/trap_demo.yml) | 3062 | 3062 | 3 | Вложенные прерывания, вывод `AB>` |
-| `trap_overrun` | [`examples/trap_overrun.lisp`](examples/trap_overrun.lisp) | [`golden/trap_overrun.yml`](golden/trap_overrun.yml) | 2061 | 2061 | 2 | Переполнение входа (`overrun = 1`) |
-| `cisc_demo` | [`examples/cisc_demo.lisp`](examples/cisc_demo.lisp) | [`golden/cisc_demo.yml`](golden/cisc_demo.yml) | 2508 | 2508 | 0 | `ADD_M`, `ADD_MM`/`SUB_MM`, `LDX`/`STX`, `SHL`, `LOOP`, `MFSR`/`MTSR`, `PUSHALL`/`POPALL` |
-| `expr_demo` | [`examples/expr_demo.lisp`](examples/expr_demo.lisp) | [`golden/expr_demo.yml`](golden/expr_demo.yml) | 1603 | 1603 | 0 | Любая форма — выражение: `if`/`setq`/`loop` в позиции аргумента, variadic `+`, рекурсия, `for` |
-| `port_demo` | [`examples/port_demo.lisp`](examples/port_demo.lisp) | [`golden/port_demo.yml`](golden/port_demo.yml) | 198 | 198 | 0 | Адресация портов: `IN` порт `2` (статус), `OUT` порты `1`/`3`, отладочный вывод `Z` |
+| `poly_demo` | [`examples/poly_demo.lisp`](examples/poly_demo.lisp) | [`golden/poly_demo.yml`](golden/poly_demo.yml) | 312 | 0 | `POLY` с 2 и 4 парами |
+| `pipeline_demo` | [`examples/pipeline_demo.lisp`](examples/pipeline_demo.lisp) | [`golden/pipeline_demo.yml`](golden/pipeline_demo.yml) | 5208 | 0 | Конвейер быстрее многотактной модели |
+| `trap_demo` | [`examples/trap_demo.lisp`](examples/trap_demo.lisp) | [`golden/trap_demo.yml`](golden/trap_demo.yml) | 3062 | 3 | Вложенные прерывания, вывод `AB>` |
+| `trap_overrun` | [`examples/trap_overrun.lisp`](examples/trap_overrun.lisp) | [`golden/trap_overrun.yml`](golden/trap_overrun.yml) | 2061 | 2 | Переполнение входа (`overrun = 1`) |
+| `cisc_demo` | [`examples/cisc_demo.lisp`](examples/cisc_demo.lisp) | [`golden/cisc_demo.yml`](golden/cisc_demo.yml) | 2508 | 0 | `ADD_M`, `ADD_MM`/`SUB_MM`, `LDX`/`STX`, `SHL`, `LOOP`, `MFSR`/`MTSR`, `PUSHALL`/`POPALL` |
+| `expr_demo` | [`examples/expr_demo.lisp`](examples/expr_demo.lisp) | [`golden/expr_demo.yml`](golden/expr_demo.yml) | 1603 | 0 | Любая форма — выражение: `if`/`setq`/`loop` в позиции аргумента, variadic `+`, рекурсия, `for` |
+| `port_demo` | [`examples/port_demo.lisp`](examples/port_demo.lisp) | [`golden/port_demo.yml`](golden/port_demo.yml) | 198 | 0 | Адресация портов: `IN` порт `2` (статус), `OUT` порты `1`/`3`, отладочный вывод `Z` |
 
 Для `pipeline_demo` дополнительно проверяется: многотактная модель даёт те же `338350` за 18 113 тактов, ускорение — 3.48×.
 
