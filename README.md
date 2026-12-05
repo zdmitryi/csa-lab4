@@ -969,10 +969,10 @@ python machine.py golden/bin/hello.bin
 ### Обязательные алгоритмы
 
 | Алгоритм | Исходный код | Golden test | Такты | Прерываний | Что проверяет |
-|---|---|---|---:|---:|---:|---|
+|---|---|---|---:|---:|---|
 | `hello` | [`examples/hello.lisp`](examples/hello.lisp) | [`golden/hello.yml`](golden/hello.yml) | 1583 | 0 | Печать `Hello, world!` |
 | `cat` | [`examples/cat.lisp`](examples/cat.lisp) | [`golden/cat.yml`](golden/cat.yml) | 6086 | 7 | Эхо ввода до EOF через trap |
-| `hello_user_name` | [`examples/hello_user_name.lisp`](examples/hello_user_name.lisp) | [`golden/hello_user_name.yml`](golden/hello_user_name.yml) | 7001 | 7001 | 7 | Диалог: вопрос, ввод имени, приветствие |
+| `hello_user_name` | [`examples/hello_user_name.lisp`](examples/hello_user_name.lisp) | [`golden/hello_user_name.yml`](golden/hello_user_name.yml) | 7001 | 7 | Диалог: вопрос, ввод имени, приветствие |
 | `sort` | [`examples/sort.lisp`](examples/sort.lisp) | [`golden/sort.yml`](golden/sort.yml) | 12893 | 13 | Загрузка списка чисел и пузырьковая сортировка |
 | `double_precision` | [`examples/double_precision.lisp`](examples/double_precision.lisp) | [`golden/double_precision.yml`](golden/double_precision.yml) | 651 | 0 | 64-битные `ADC`/`SBC` на 32-битном слове |
 | `is_prime` | [`examples/is_prime.lisp`](examples/is_prime.lisp) | [`golden/is_prime.yml`](golden/is_prime.yml) | 2518 | 3 | Простое число `17` -> `1` |
@@ -989,7 +989,7 @@ python machine.py golden/bin/hello.bin
 ### Дополнительные алгоритмы
 
 | Алгоритм | Исходный код | Golden test | Такты | Прерываний | Что проверяет |
-|---|---|---|---:|---:|---:|---|
+|---|---|---|---:|---:|---|
 | `poly_demo` | [`examples/poly_demo.lisp`](examples/poly_demo.lisp) | [`golden/poly_demo.yml`](golden/poly_demo.yml) | 312 | 0 | `POLY` с 2 и 4 парами |
 | `pipeline_demo` | [`examples/pipeline_demo.lisp`](examples/pipeline_demo.lisp) | [`golden/pipeline_demo.yml`](golden/pipeline_demo.yml) | 5208 | 0 | Конвейер быстрее многотактной модели |
 | `trap_demo` | [`examples/trap_demo.lisp`](examples/trap_demo.lisp) | [`golden/trap_demo.yml`](golden/trap_demo.yml) | 3062 | 3 | Вложенные прерывания, вывод `AB>` |
