@@ -7,6 +7,4 @@ build/
 .ruff_cache/
 *.bin
 !golden/bin/*.bin
-*.lst
-*.ast
 *.log
