@@ -841,7 +841,6 @@ Control Unit вынесен в отдельную схему. Он получа�
 | `alu_op[3:0]` | ALU Control | операция АЛУ |
 | `set_pc` / `take_branch` | Branch & Jump Logic | запись `PC` (сигнал `PC_write` на DataPath) и выбор перехода |
 | `stall` / `flush` | Pipeline Control | заморозка `IF/ID` и `PC` / сброс `IF/ID` и `EX/MEM` |
-| `intr_ack` | Interrupt Logic | приём прерывания: сохранить контекст и загрузить `PC` из вектора |
 | `save_pc` / `save_flags` | Interrupt Logic | сохранение контекста прерывания (`SAVE_PC`, `SAVE_FL`) |
 | `poly_busy` / `block_busy` | CISC Sequencer | занятость CISC-инструкцией переменной длины / блочной или memory–memory инструкцией |
 
