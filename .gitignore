@@ -8,3 +8,4 @@ build/
 *.bin
 !golden/bin/*.bin
 *.log
+!golden/bin/*.log

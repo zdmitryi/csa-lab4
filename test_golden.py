@@ -276,10 +276,8 @@ def run_test(yaml_file: str, tmpdir: str, update_code: bool = False) -> bool:
                 return False
         ticks_seen = [
             int(m.group(1))
-            for m in (
-                re.match(r"tick=\s*(\d+)", line) for line in mc_log_text.splitlines()
-            )
-            if m
+            for line in mc_log_text.splitlines()
+            if (m := re.match(r"tick=\s*(\d+)", line)) and "INTR accepted" not in line
         ]
         if ticks_seen != list(range(1, len(ticks_seen) + 1)):
             print(
