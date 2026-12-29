@@ -5,7 +5,105 @@ expected_output: '338350
   '
 expected_ticks: 5208
 machine_code: bin/pipeline_demo.bin
-listing_excerpt: '0x1418 - 0x16300000 - POP
+listing_excerpt: '0x1318 - 0x11000204 - LD
+
+  0x131C - 0x1A000204 - MUL_M
+
+  0x1320 - 0x48000000 - RET
+
+  0x1360 - 0x10000001 - LDI
+
+  0x1364 - 0x13000100 - ST
+
+  0x1368 - 0x10000000 - LDI
+
+  0x136C - 0x13000104 - ST
+
+  0x1370 - 0x11000100 - LD
+
+  0x1374 - 0x38000064 - CMPI
+
+  0x1378 - 0x10100001 - LDI
+
+  0x137C - 0x43001388 - JL
+
+  0x1380 - 0x41001388 - JZ
+
+  0x1384 - 0x10100000 - LDI
+
+  0x1388 - 0x17010000 - MOV
+
+  0x138C - 0x38000000 - CMPI
+
+  0x1390 - 0x410013F4 - JZ
+
+  0x1394 - 0x11000100 - LD
+
+  0x1398 - 0x39000001 - ADDI
+
+  0x139C - 0x15000000 - PUSH
+
+  0x13A0 - 0x11000104 - LD
+
+  0x13A4 - 0x15000000 - PUSH
+
+  0x13A8 - 0x11300204 - LD
+
+  0x13AC - 0x15300000 - PUSH
+
+  0x13B0 - 0x11000100 - LD
+
+  0x13B4 - 0x15000000 - PUSH
+
+  0x13B8 - 0x16000000 - POP
+
+  0x13BC - 0x13000204 - ST
+
+  0x13C0 - 0x47001318 - CALL
+
+  0x13C4 - 0x16300000 - POP
+
+  0x13C8 - 0x13300204 - ST
+
+  0x13CC - 0x17100000 - MOV
+
+  0x13D0 - 0x16000000 - POP
+
+  0x13D4 - 0x20010000 - ADD
+
+  0x13D8 - 0x15000000 - PUSH
+
+  0x13DC - 0x16000000 - POP
+
+  0x13E0 - 0x13000104 - ST
+
+  0x13E4 - 0x16000000 - POP
+
+  0x13E8 - 0x13000100 - ST
+
+  0x13EC - 0x40001370 - JMP
+
+  0x13F0 - 0x400013F8 - JMP
+
+  0x13F4 - 0x11000104 - LD
+
+  0x13F8 - 0x13000608 - ST
+
+  0x13FC - 0x11300134 - LD
+
+  0x1400 - 0x15300000 - PUSH
+
+  0x1404 - 0x11000608 - LD
+
+  0x1408 - 0x15000000 - PUSH
+
+  0x140C - 0x16000000 - POP
+
+  0x1410 - 0x13000134 - ST
+
+  0x1414 - 0x470001F8 - CALL
+
+  0x1418 - 0x16300000 - POP
 
   0x141C - 0x13300134 - ST
 
@@ -45,9 +143,106 @@ log_excerpt: 'tick=    1 | PC=0x1328 | IF=1324 ID=---- EX=---- WB=---- | R0=0 R1
 
   tick=    2 | PC=0x132C | IF=1328 ID=1324 EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
 
+  tick=    3 | PC=0x1330 | IF=132C ID=1328 EX=1324 WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=    4 | PC=0x1334 | IF=1330 ID=132C EX=1328 WB=1324 | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=    5 | PC=0x1338 | IF=1334 ID=1330 EX=132C WB=1328 | R0=520 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   16 | PC=0x1364 | IF=1360 ID=135C EX=1358 WB=1354 | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   17 | PC=0x1368 | IF=1364 ID=1360 EX=135C WB=1358 | R0=4294967295 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   18 | PC=0x136C | IF=1368 ID=1364 EX=1360 WB=135C | R0=4294967295 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   19 | PC=0x1370 | IF=136C ID=1368 EX=1364 WB=1360 | R0=4294967295 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 1229 | PC=0x1398 | IF=1394 ID=1390 EX=138C WB=1388 | R0=26 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 1230 | PC=0x139C | IF=1398 ID=1394 EX=1390 WB=138C | R0=1 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 1231 | PC=0x139C | IF=1398 ID=---- EX=1394 WB=1390 | R0=1 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 1232 | PC=0x13A0 | IF=139C ID=1398 EX=---- WB=1394 | R0=1 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 2442 | PC=0x13BC | IF=13B8 ID=13B4 EX=---- WB=13B0 | R0=42925 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 2443 | PC=0x13C0 | IF=13BC ID=13B8 EX=13B4 WB=---- | R0=51 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 2444 | PC=0x13C0 | IF=13BC ID=---- EX=13B8 WB=13B4 | R0=51 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 2445 | PC=0x13C4 | IF=13C0 ID=13BC EX=---- WB=13B8 | R0=51 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 3655 | PC=0x13D0 | IF=13CC ID=13C8 EX=---- WB=13C4 | R0=5776 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 3656 | PC=0x13D4 | IF=13D0 ID=13CC EX=13C8 WB=---- | R0=5776 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 3657 | PC=0x13D8 | IF=13D4 ID=13D0 EX=13CC WB=13C8 | R0=5776 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 3658 | PC=0x13D8 | IF=13D4 ID=---- EX=13D0 WB=13CC | R0=5776 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 5204 | PC=0x1444 | IF=1440 ID=143C EX=---- WB=0110 | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 5205 | PC=0x1444 | IF=1440 ID=---- EX=143C WB=---- | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick= 5206 | PC=0x1448 | IF=1444 ID=1440 EX=---- WB=143C | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
   tick= 5207 | PC=0x144C | IF=1448 ID=1444 EX=1440 WB=---- | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
 
   tick= 5208 | PC=0x144C | IF=1448 ID=---- EX=---- WB=1440 | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
 
   '
 ticks_no_pipeline: 18113
+mc_log_excerpt: 'tick=   1 | state=FETCH1    | PC=0x1324 | IR=0x00000000 | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   2 | state=FETCH2    | PC=0x1324 | IR=0x10000208 | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   3 | state=DECODE    | PC=0x1324 | IR=0x10000208 | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   4 | state=EXEC      | PC=0x1328 | IR=0x10000208 | R0=520 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   5 | state=WB        | PC=0x1328 | IR=0x10000208 | R0=520 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=  74 | state=EXEC      | PC=0x1360 | IR=0x60000000 | R0=4294967295 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=  75 | state=WB        | PC=0x1360 | IR=0x60000000 | R0=4294967295 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=  76 | state=FETCH1    | PC=0x1360 | IR=0x60000000 | R0=4294967295 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=  77 | state=FETCH2    | PC=0x1360 | IR=0x10000001 | R0=4294967295 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=4242 | state=FETCH2    | PC=0x1388 | IR=0x17010000 | R0=26 R1=1 R2=0 R3=0 | Z=0 N=1 C=1 | INTR=off pend=0
+
+  tick=4243 | state=DECODE    | PC=0x1388 | IR=0x17010000 | R0=26 R1=1 R2=0 R3=0 | Z=0 N=1 C=1 | INTR=off pend=0
+
+  tick=4244 | state=EXEC      | PC=0x138C | IR=0x17010000 | R0=1 R1=1 R2=0 R3=0 | Z=0 N=1 C=1 | INTR=off pend=0
+
+  tick=4245 | state=WB        | PC=0x138C | IR=0x17010000 | R0=1 R1=1 R2=0 R3=0 | Z=0 N=1 C=1 | INTR=off pend=0
+
+  tick=8411 | state=FETCH1    | PC=0x13AC | IR=0x11300204 | R0=42925 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=8412 | state=FETCH2    | PC=0x13AC | IR=0x15300000 | R0=42925 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=8413 | state=DECODE    | PC=0x13AC | IR=0x15300000 | R0=42925 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=8414 | state=EXEC      | PC=0x13B0 | IR=0x15300000 | R0=42925 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=12580 | state=WB        | PC=0x13C4 | IR=0x48000000 | R0=5776 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=12581 | state=FETCH1    | PC=0x13C4 | IR=0x48000000 | R0=5776 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=12582 | state=FETCH2    | PC=0x13C4 | IR=0x16300000 | R0=5776 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=12583 | state=DECODE    | PC=0x13C4 | IR=0x16300000 | R0=5776 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=18109 | state=EXEC      | PC=0x1444 | IR=0x13300128 | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=18110 | state=WB        | PC=0x1444 | IR=0x13300128 | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=18111 | state=FETCH1    | PC=0x1444 | IR=0x13300128 | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=18112 | state=FETCH2    | PC=0x1444 | IR=0x01000000 | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=18113 | state=DECODE    | PC=0x1444 | IR=0x01000000 | R0=10 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  '
