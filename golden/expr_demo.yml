@@ -3,32 +3,32 @@ source: "(defun fact (n)\n  (if (= n 0) 1 (* n (fact (- n 1)))))\n\n(setq x 1)\n
 expected_output: 'T 2 10 13 2 15 120 55
 
   '
-expected_ticks: 1603
+expected_ticks: 6008
 expected_interrupts: 0
 machine_code: bin/expr_demo.bin
-listing_excerpt: '0x175C - 0x16300000 - POP
+listing_excerpt: '0x1768 - 0x16300000 - POP
 
-  0x1760 - 0x13300138 - ST
+  0x176C - 0x13300138 - ST
 
-  0x1764 - 0x1130012C - LD
+  0x1770 - 0x1130012C - LD
 
-  0x1768 - 0x15300000 - PUSH
+  0x1774 - 0x15300000 - PUSH
 
-  0x176C - 0x1000000A - LDI
+  0x1778 - 0x1000000A - LDI
 
-  0x1770 - 0x15000000 - PUSH
+  0x177C - 0x15000000 - PUSH
 
-  0x1774 - 0x16000000 - POP
+  0x1780 - 0x16000000 - POP
 
-  0x1778 - 0x1300012C - ST
+  0x1784 - 0x1300012C - ST
 
-  0x177C - 0x47000108 - CALL
+  0x1788 - 0x47000108 - CALL
 
-  0x1780 - 0x16300000 - POP
+  0x178C - 0x16300000 - POP
 
-  0x1784 - 0x1330012C - ST
+  0x1790 - 0x1330012C - ST
 
-  0x1788 - 0x01000000 - HALT
+  0x1794 - 0x01000000 - HALT
 
   '
 dmem_excerpt: '0x00100 - 0x00000005
@@ -42,13 +42,18 @@ dmem_excerpt: '0x00100 - 0x00000005
   0x0013C - 0x80000000
 
   '
-log_excerpt: 'tick=    1 | PC=0x1384 | IF=1380 ID=---- EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+log_excerpt: 'tick=   1 | state=FETCH1    | PC=0x1388 | IR=0x00000000 | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
 
-  tick=    2 | PC=0x1388 | IF=1384 ID=1380 EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+  tick=   2 | state=FETCH2    | PC=0x1388 | IR=0x1000020C | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
 
-  tick= 1602 | PC=0x1790 | IF=178C ID=1788 EX=1784 WB=---- | R0=10 R1=5 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+  tick=   3 | state=DECODE    | PC=0x1388 | IR=0x1000020C | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
 
-  tick= 1603 | PC=0x1790 | IF=178C ID=---- EX=---- WB=1784 | R0=10 R1=5 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+  tick=   4 | state=EXEC      | PC=0x138C | IR=0x1000020C | R0=524 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   5 | state=WB        | PC=0x138C | IR=0x1000020C | R0=524 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=6007 | state=FETCH2    | PC=0x1794 | IR=0x01000000 | R0=10 R1=5 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=6008 | state=DECODE    | PC=0x1794 | IR=0x01000000 | R0=10 R1=5 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
 
   '
-ticks_no_pipeline: 5983

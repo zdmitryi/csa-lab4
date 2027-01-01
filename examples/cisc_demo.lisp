@@ -43,8 +43,3 @@
         (recur (+ i 1)))
       0))
 (print-char 10)
-
-(setq sp0 (get-sp))
-(set-sp sp0)
-(print-int (get-sp))
-(print-char 10)

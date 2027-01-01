@@ -1,30 +1,22 @@
 import struct
 import sys
-from typing import Protocol
 
 from isa import (
-    OP_ADC,
     OP_ADD,
     OP_ADD_M,
     OP_ADD_MM,
     OP_ADDI,
-    OP_ADDX,
-    OP_ADDXD,
     OP_AND,
-    OP_AND_M,
     OP_CALL,
     OP_CMP,
     OP_CMP_M,
     OP_CMPI,
-    OP_CMPX,
     OP_DI,
     OP_DIV,
     OP_EI,
     OP_HALT,
     OP_IN,
     OP_IRET,
-    OP_JG,
-    OP_JGE,
     OP_JL,
     OP_JLE,
     OP_JMP,
@@ -34,18 +26,13 @@ from isa import (
     OP_LD_IND,
     OP_LDI,
     OP_LDX,
-    OP_LDXD,
-    OP_LOOP,
-    OP_MFSR,
     OP_MOD,
     OP_MOV,
-    OP_MTSR,
     OP_MUL,
     OP_MUL_M,
     OP_NOP,
     OP_NOT,
     OP_OR,
-    OP_OR_M,
     OP_OUT,
     OP_POLY,
     OP_POP,
@@ -53,26 +40,19 @@ from isa import (
     OP_PUSH,
     OP_PUSHALL,
     OP_RET,
-    OP_SAR,
-    OP_SBC,
     OP_SHL,
-    OP_SHR,
     OP_ST,
     OP_ST_IND,
     OP_STX,
-    OP_STXD,
     OP_SUB,
     OP_SUB_M,
     OP_SUB_MM,
     OP_SUBI,
     OP_XOR,
-    OP_XOR_M,
     PORT_IN,
     PORT_IN_STATUS,
     PORT_OUT,
     PORT_OUT_DEBUG,
-    SR_FLAGS,
-    SR_SP,
     WORD_BYTES,
 )
 
@@ -112,38 +92,11 @@ def mem_alu_compute(op: int, va: int, vb: int) -> tuple[int, bool, bool, bool]:
         return r & 0xFFFFFFFF, True, True, False
     if op == OP_CMP_M:
         return (va - vb) & 0xFFFFFFFF, False, True, va < vb
-    if op == OP_AND_M:
-        return va & vb, True, False, False
-    if op == OP_OR_M:
-        return va | vb, True, False, False
-    if op == OP_XOR_M:
-        return va ^ vb, True, False, False
     raise ProcessorError(f"неизвестная mem-ALU операция 0x{op:02X}")
-
-
-def pack_flags(flags: dict[str, int]) -> int:
-    return flags["Z"] | (flags["N"] << 1) | (flags["C"] << 2)
-
-
-def unpack_flags(value: int) -> dict[str, int]:
-    return {"Z": value & 1, "N": (value >> 1) & 1, "C": (value >> 2) & 1}
 
 
 class ProcessorError(Exception):
     pass
-
-
-class ProcessorModel(Protocol):
-    schedule: list[tuple[int, int]]
-    ticks: int
-    intr_count: int
-    input_overrun: int
-    error: str | None
-    log: list[str]
-    dmem: list[int]
-    debug_output: str
-
-    def run(self, limit: int = 10_000_000) -> str: ...
 
 
 def load_binary(filename: str) -> tuple[int, list[int], list[int]]:
@@ -210,6 +163,13 @@ class Processor:
         self.ticks: int = 0
         self.state: str = "FETCH1"
         self.ir: int = 0
+        self.op: int = 0
+        self.rd: int = 0
+        self.rs: int = 0
+        self.rt: int = 0
+        self.imm: int = 0
+        self.addr: int = 0
+        self.jaddr: int = 0
         self.log: list[str] = []
 
         self.intr_enabled: bool = False
@@ -370,31 +330,37 @@ class Processor:
             self.state = "DECODE"
 
         elif state == "DECODE":
+            instr = self.ir
+            self.op = (instr >> 24) & 0xFF
+            self.rd = (instr >> 20) & 0xF
+            self.rs = (instr >> 16) & 0xF
+            self.rt = (instr >> 12) & 0xF
+            imm = instr & 0xFFFFF
+            if imm & (1 << 19):
+                imm = imm | 0xFFF00000
+            self.imm = imm
+            self.addr = instr & 0xFFFFF
+            self.jaddr = instr & 0xFFFFFF
+
+            if self.rd > 3:
+                raise ProcessorError(
+                    f"недопустимый номер регистра rd={self.rd} (PC=0x{self.pc:04X})"
+                )
+            if self.op in (OP_LDX, OP_STX) and self.rt > 3:
+                raise ProcessorError(
+                    f"недопустимый номер регистра rt={self.rt} (PC=0x{self.pc:04X})"
+                )
             self.state = "EXEC"
 
         elif state == "EXEC":
             instr = self.ir
-            op = (instr >> 24) & 0xFF
-            rd = (instr >> 20) & 0xF
-            rs = (instr >> 16) & 0xF
-            imm = instr & 0xFFFFF
-            if imm & (1 << 19):
-                imm = imm | 0xFFF00000
-            addr = instr & 0xFFFFF
-            jaddr = instr & 0xFFFFFF
-            rt = (instr >> 12) & 0xF
-            disp = instr & 0xFFFF
-            if disp & 0x8000:
-                disp -= 0x10000
-
-            if rd > 3:
-                raise ProcessorError(
-                    f"недопустимый номер регистра rd={rd} (PC=0x{self.pc:04X})"
-                )
-            if op in (OP_LDX, OP_STX, OP_ADDX, OP_CMPX) and rt > 3:
-                raise ProcessorError(
-                    f"недопустимый номер регистра rt={rt} (PC=0x{self.pc:04X})"
-                )
+            op = self.op
+            rd = self.rd
+            rs = self.rs
+            rt = self.rt
+            imm = self.imm
+            addr = self.addr
+            jaddr = self.jaddr
 
             pc_updated = False
 
@@ -423,42 +389,10 @@ class Processor:
             elif op == OP_LDX:
                 self.regs[rd] = self.mem_read(self.regs[rs] + self.regs[rt])
 
-            elif op == OP_LDXD:
-                self.regs[rd] = self.mem_read(self.regs[rs] + disp)
-
             elif op == OP_STX:
                 self.mem_write(self.regs[rs] + self.regs[rt], self.regs[rd])
 
-            elif op == OP_STXD:
-                self.mem_write(self.regs[rs] + disp, self.regs[rd])
-
-            elif op in (OP_ADDX, OP_ADDXD):
-                base = self.regs[rs] + (self.regs[rt] if op == OP_ADDX else disp)
-                value, write, sets, carry = mem_alu_compute(
-                    OP_ADD_M, self.regs[rd], self.mem_read(base)
-                )
-                if sets:
-                    self.set_flags(value, carry)
-                if write:
-                    self.regs[rd] = value
-
-            elif op == OP_CMPX:
-                base = self.regs[rs] + self.regs[rt]
-                value, _, sets, carry = mem_alu_compute(
-                    OP_CMP_M, self.regs[rd], self.mem_read(base)
-                )
-                if sets:
-                    self.set_flags(value, carry)
-
-            elif op in (
-                OP_ADD_M,
-                OP_SUB_M,
-                OP_MUL_M,
-                OP_CMP_M,
-                OP_AND_M,
-                OP_OR_M,
-                OP_XOR_M,
-            ):
+            elif op in (OP_ADD_M, OP_SUB_M, OP_MUL_M, OP_CMP_M):
                 value, write, sets, carry = mem_alu_compute(
                     op, self.regs[rd], self.mem_read(addr)
                 )
@@ -484,21 +418,6 @@ class Processor:
                 self.regs[rd] = (self.regs[rd] << (imm & 31)) & 0xFFFFFFFF
                 self.set_flags(self.regs[rd], False)
 
-            elif op == OP_SHR:
-                self.regs[rd] = (self.regs[rd] & 0xFFFFFFFF) >> (imm & 31)
-                self.set_flags(self.regs[rd], False)
-
-            elif op == OP_SAR:
-                self.regs[rd] = (s32(self.regs[rd]) >> (imm & 31)) & 0xFFFFFFFF
-                self.set_flags(self.regs[rd], False)
-
-            elif op == OP_LOOP:
-                self.set_flags(self.regs[rd] - 1, self.regs[rd] < 1)
-                self.regs[rd] = (self.regs[rd] - 1) & 0xFFFFFFFF
-                if self.regs[rd] != 0:
-                    self.pc = addr
-                    pc_updated = True
-
             elif op == OP_PUSHALL:
                 for r in range(4):
                     self.push(self.regs[r])
@@ -510,26 +429,6 @@ class Processor:
                     self.regs[r] = self.pop()
                 self.wait_left += 3
                 self.wait_kind = "MEM"
-
-            elif op == OP_MFSR:
-                if imm == SR_SP:
-                    self.regs[rd] = self.sp
-                elif imm == SR_FLAGS:
-                    self.regs[rd] = pack_flags(self.flags)
-                else:
-                    raise ProcessorError(
-                        f"MFSR: неизвестный спецрегистр {imm} (PC=0x{self.pc:04X})"
-                    )
-
-            elif op == OP_MTSR:
-                if imm == SR_SP:
-                    self.sp = self.regs[rd]
-                elif imm == SR_FLAGS:
-                    self.flags = unpack_flags(self.regs[rd])
-                else:
-                    raise ProcessorError(
-                        f"MTSR: неизвестный спецрегистр {imm} (PC=0x{self.pc:04X})"
-                    )
 
             elif op == OP_ADD:
                 u = self.regs[rd] + self.regs[rs]
@@ -565,17 +464,6 @@ class Processor:
                 self.regs[rd] = (
                     trunc_mod(s32(self.regs[rd]), s32(self.regs[rs])) & 0xFFFFFFFF
                 )
-
-            elif op == OP_ADC:
-                u = self.regs[rd] + self.regs[rs] + self.flags["C"]
-                self.set_flags(u, u > 0xFFFFFFFF)
-                self.regs[rd] = u & 0xFFFFFFFF
-
-            elif op == OP_SBC:
-                sub = self.regs[rs] + self.flags["C"]
-                u = self.regs[rd] - sub
-                self.set_flags(u, self.regs[rd] < sub)
-                self.regs[rd] = u & 0xFFFFFFFF
 
             elif op == OP_CMP:
                 u = self.regs[rd] - self.regs[rs]
@@ -625,18 +513,8 @@ class Processor:
                     self.pc = jaddr
                     pc_updated = True
 
-            elif op == OP_JG:
-                if not self.flags["N"] and not self.flags["Z"]:
-                    self.pc = jaddr
-                    pc_updated = True
-
             elif op == OP_JLE:
                 if self.flags["N"] or self.flags["Z"]:
-                    self.pc = jaddr
-                    pc_updated = True
-
-            elif op == OP_JGE:
-                if not self.flags["N"]:
                     self.pc = jaddr
                     pc_updated = True
 
@@ -718,8 +596,7 @@ def main() -> None:
     if len(sys.argv) < 2:
         print(
             "Usage: python machine.py <binary> [input_file] "
-            "[--schedule <file>] [--log <file>] [--limit N] "
-            "[--pipeline | --no-pipeline]"
+            "[--schedule <file>] [--log <file>] [--dump-dmem <file>] [--limit N]"
         )
         sys.exit(1)
 
@@ -729,7 +606,6 @@ def main() -> None:
     schedule_path = None
     dmem_path = None
     limit = 10000000
-    model = "pipeline"
 
     args = sys.argv[2:]
     i = 0
@@ -746,12 +622,6 @@ def main() -> None:
         elif args[i] == "--limit" and i + 1 < len(args):
             limit = int(args[i + 1])
             i += 2
-        elif args[i] == "--pipeline":
-            model = "pipeline"
-            i += 1
-        elif args[i] == "--no-pipeline":
-            model = "multicycle"
-            i += 1
         else:
             input_path = args[i]
             i += 1
@@ -762,12 +632,7 @@ def main() -> None:
         print(f"Ошибка загрузки: {e}", file=sys.stderr)
         sys.exit(2)
 
-    if model == "pipeline":
-        from pipeline import PipelineProcessor
-
-        proc: ProcessorModel = PipelineProcessor(entry, imem, dmem)
-    else:
-        proc = Processor(entry, imem, dmem)
+    proc = Processor(entry, imem, dmem)
 
     if schedule_path:
         with open(schedule_path, encoding="utf-8") as f:
@@ -803,7 +668,6 @@ def main() -> None:
         f"Прерываний: {proc.intr_count}, переполнений входа: {proc.input_overrun}",
         file=sys.stderr,
     )
-    print(f"Модель: {model} ", file=sys.stderr)
     if proc.debug_output:
         print(f"Отладочный порт: {proc.debug_output!r}", file=sys.stderr)
 

@@ -5,28 +5,21 @@ import sys
 from typing import Any
 
 from isa import (
-    OP_ADC,
     OP_ADD,
     OP_ADD_M,
     OP_ADD_MM,
     OP_ADDI,
-    OP_ADDX,
-    OP_ADDXD,
     OP_AND,
-    OP_AND_M,
     OP_CALL,
     OP_CMP,
     OP_CMP_M,
     OP_CMPI,
-    OP_CMPX,
     OP_DI,
     OP_DIV,
     OP_EI,
     OP_HALT,
     OP_IN,
     OP_IRET,
-    OP_JG,
-    OP_JGE,
     OP_JL,
     OP_JLE,
     OP_JMP,
@@ -36,18 +29,13 @@ from isa import (
     OP_LD_IND,
     OP_LDI,
     OP_LDX,
-    OP_LDXD,
-    OP_LOOP,
-    OP_MFSR,
     OP_MOD,
     OP_MOV,
-    OP_MTSR,
     OP_MUL,
     OP_MUL_M,
     OP_NOP,
     OP_NOT,
     OP_OR,
-    OP_OR_M,
     OP_OUT,
     OP_POLY,
     OP_POP,
@@ -55,30 +43,22 @@ from isa import (
     OP_PUSH,
     OP_PUSHALL,
     OP_RET,
-    OP_SAR,
-    OP_SBC,
     OP_SHL,
-    OP_SHR,
     OP_ST,
     OP_ST_IND,
     OP_STX,
-    OP_STXD,
     OP_SUB,
     OP_SUB_M,
     OP_SUB_MM,
     OP_SUBI,
     OP_XOR,
-    OP_XOR_M,
     PORT_IN,
-    SR_FLAGS,
-    SR_SP,
     WORD_BYTES,
     enc_i,
     enc_j,
     enc_m,
     enc_r,
     enc_r3,
-    enc_r_disp,
 )
 
 MNEMONICS = {
@@ -98,8 +78,6 @@ MNEMONICS = {
     OP_SUBI: "SUBI",
     OP_CMP: "CMP",
     OP_CMPI: "CMPI",
-    OP_ADC: "ADC",
-    OP_SBC: "SBC",
     OP_MOV: "MOV",
     OP_PUSH: "PUSH",
     OP_POP: "POP",
@@ -107,9 +85,7 @@ MNEMONICS = {
     OP_JZ: "JZ",
     OP_JNZ: "JNZ",
     OP_JL: "JL",
-    OP_JG: "JG",
     OP_JLE: "JLE",
-    OP_JGE: "JGE",
     OP_CALL: "CALL",
     OP_RET: "RET",
     OP_OUT: "OUT",
@@ -128,24 +104,11 @@ MNEMONICS = {
     OP_SUB_MM: "SUB_MM",
     OP_MUL_M: "MUL_M",
     OP_CMP_M: "CMP_M",
-    OP_AND_M: "AND_M",
-    OP_OR_M: "OR_M",
-    OP_XOR_M: "XOR_M",
     OP_LDX: "LDX",
     OP_STX: "STX",
-    OP_ADDX: "ADDX",
-    OP_CMPX: "CMPX",
-    OP_LDXD: "LDXD",
-    OP_STXD: "STXD",
-    OP_ADDXD: "ADDXD",
     OP_SHL: "SHL",
-    OP_SHR: "SHR",
-    OP_SAR: "SAR",
-    OP_LOOP: "LOOP",
     OP_PUSHALL: "PUSHALL",
     OP_POPALL: "POPALL",
-    OP_MFSR: "MFSR",
-    OP_MTSR: "MTSR",
 }
 
 VECTOR_WORDS = 2
@@ -476,8 +439,6 @@ class CodeGen:
             "*": OP_MUL,
             "/": OP_DIV,
             "%": OP_MOD,
-            "adc": OP_ADC,
-            "sbc": OP_SBC,
             "bit-and": OP_AND,
             "bit-or": OP_OR,
             "bit-xor": OP_XOR,
@@ -486,9 +447,6 @@ class CodeGen:
             "+": OP_ADD_M,
             "-": OP_SUB_M,
             "*": OP_MUL_M,
-            "bit-and": OP_AND_M,
-            "bit-or": OP_OR_M,
-            "bit-xor": OP_XOR_M,
         }
         imm_ops = {"+": OP_ADDI, "-": OP_SUBI}
 
@@ -524,20 +482,6 @@ class CodeGen:
                 self.emit(enc_r(OP_MOV, 1, 0))
                 self.emit(enc_r(OP_POP, target, 0))
                 self.emit(enc_r(reg_ops[op], target, 1))
-
-    def match_disp(self, expr: Any) -> tuple[Any, int] | None:
-        if not isinstance(expr, list) or len(expr) != 3 or expr[0] != "+":
-            return None
-        left, right = expr[1], expr[2]
-        if (
-            self.is_atom(left)
-            and isinstance(right, int)
-            and not isinstance(right, bool)
-        ):
-            return left, right
-        if self.is_atom(right) and isinstance(left, int) and not isinstance(left, bool):
-            return right, left
-        return None
 
     def match_indexed(self, expr: Any) -> tuple[Any, Any, int] | None:
         if not isinstance(expr, list) or len(expr) != 3 or expr[0] != "+":
@@ -785,7 +729,8 @@ class CodeGen:
             self.emit(enc_m(OP_LD, 0, slot))
             self.emit(enc_i(OP_ADDI, 0, 1))
             self.emit(enc_m(OP_ST, 0, slot))
-            self.emit(enc_m(OP_LOOP, 2, start))
+            self.emit(enc_i(OP_SUBI, 2, 1))
+            self.emit(enc_j(OP_JNZ, start))
             self.patch(jle_end, self.here())
             self.emit(enc_i(OP_LDI, 0, 0))
             return
@@ -881,12 +826,6 @@ class CodeGen:
             return
 
         if op == "mem-get":
-            disp = self.match_disp(expr[1])
-            if disp is not None:
-                base, offset = disp
-                self.emit_atom(0, base)
-                self.emit(enc_r_disp(OP_LDXD, 0, 0, offset))
-                return
             indexed = self.match_indexed(expr[1])
             if indexed is not None:
                 base, index, shift = indexed
@@ -910,15 +849,6 @@ class CodeGen:
                 self.emit(enc_r(OP_MOV, 3, 0))
                 self.emit(enc_r(OP_POP, 2, 0))
                 self.emit(enc_r(mm_op, 2, 3))
-                return
-            disp = self.match_disp(expr[1])
-            if disp is not None:
-                base, offset = disp
-                self.compile_expr(expr[2], 0)
-                self.emit(enc_r(OP_PUSH, 0, 0))
-                self.emit_atom(2, base)
-                self.emit(enc_r(OP_POP, 0, 0))
-                self.emit(enc_r_disp(OP_STXD, 0, 2, offset))
                 return
             indexed = self.match_indexed(expr[1])
             if indexed is not None:
@@ -945,51 +875,15 @@ class CodeGen:
             self.emit(enc_r(OP_NOT, 0, 0))
             return
 
-        if op in ("shl", "shr", "sar"):
+        if op == "shl":
             if (
                 len(expr) != 3
                 or not isinstance(expr[2], int)
                 or isinstance(expr[2], bool)
             ):
-                raise SyntaxError(f"{op}: сдвиг должен быть целым литералом")
-            shift_ops = {"shl": OP_SHL, "shr": OP_SHR, "sar": OP_SAR}
+                raise SyntaxError("shl: сдвиг должен быть целым литералом")
             self.compile_expr(expr[1], 0)
-            self.emit(enc_i(shift_ops[op], 0, expr[2]))
-            return
-
-        if op == "get-sp":
-            self.emit(enc_i(OP_MFSR, 0, SR_SP))
-            return
-
-        if op == "set-sp":
-            self.compile_expr(expr[1], 0)
-            self.emit(enc_i(OP_MTSR, 0, SR_SP))
-            return
-
-        if op == "get-flags":
-            self.emit(enc_i(OP_MFSR, 0, SR_FLAGS))
-            return
-
-        if op == "set-flags":
-            self.compile_expr(expr[1], 0)
-            self.emit(enc_i(OP_MTSR, 0, SR_FLAGS))
-            return
-
-        if op == "loop":
-            if len(expr) < 3:
-                raise SyntaxError("loop: нужен счётчик и тело")
-            self.compile_expr(expr[1], 0)
-            self.emit(enc_r(OP_MOV, 2, 0))
-            self.emit(enc_i(OP_CMPI, 2, 0))
-            jle_end = self.emit(enc_j(OP_JLE, 0))
-            start = self.here()
-            self.emit(enc_r(OP_PUSH, 2, 0))
-            for stmt in expr[2:]:
-                self.compile_expr(stmt, 0)
-            self.emit(enc_r(OP_POP, 2, 0))
-            self.emit(enc_m(OP_LOOP, 2, start))
-            self.patch(jle_end, self.here())
-            self.emit(enc_i(OP_LDI, 0, 0))
+            self.emit(enc_i(OP_SHL, 0, expr[2]))
             return
 
         if op == "buf":
@@ -1013,8 +907,6 @@ class CodeGen:
             "*",
             "/",
             "%",
-            "adc",
-            "sbc",
             "bit-and",
             "bit-or",
             "bit-xor",

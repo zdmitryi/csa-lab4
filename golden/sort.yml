@@ -16,32 +16,32 @@ input_schedule: '5
 expected_output: '1 2 3 4 5
 
   '
-expected_ticks: 12893
+expected_ticks: 18116
 expected_interrupts: 13
 machine_code: bin/sort.bin
-listing_excerpt: '0x1628 - 0x90201584 - LOOP
+listing_excerpt: '0x1640 - 0x42001598 - JNZ
 
-  0x162C - 0x10000000 - LDI
+  0x1644 - 0x10000000 - LDI
 
-  0x1630 - 0x11300130 - LD
+  0x1648 - 0x11300130 - LD
 
-  0x1634 - 0x15300000 - PUSH
+  0x164C - 0x15300000 - PUSH
 
-  0x1638 - 0x1000000A - LDI
+  0x1650 - 0x1000000A - LDI
 
-  0x163C - 0x15000000 - PUSH
+  0x1654 - 0x15000000 - PUSH
 
-  0x1640 - 0x16000000 - POP
+  0x1658 - 0x16000000 - POP
 
-  0x1644 - 0x13000130 - ST
+  0x165C - 0x13000130 - ST
 
-  0x1648 - 0x47000108 - CALL
+  0x1660 - 0x47000108 - CALL
 
-  0x164C - 0x16300000 - POP
+  0x1664 - 0x16300000 - POP
 
-  0x1650 - 0x13300130 - ST
+  0x1668 - 0x13300130 - ST
 
-  0x1654 - 0x01000000 - HALT
+  0x166C - 0x01000000 - HALT
 
   '
 dmem_excerpt: '0x00100 - 0x00000005
@@ -55,13 +55,22 @@ dmem_excerpt: '0x00100 - 0x00000005
   0x00118 - 0x0000000A
 
   '
-log_excerpt: 'tick=    1 | PC=0x131C | IF=1318 ID=---- EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+log_excerpt: 'tick=   1 | state=FETCH1    | PC=0x1320 | IR=0x00000000 | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
 
-  tick=    2 | PC=0x1320 | IF=131C ID=1318 EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+  tick=   2 | state=FETCH2    | PC=0x1320 | IR=0x1000020C | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
 
-  tick=12892 | PC=0x165C | IF=1658 ID=1654 EX=1650 WB=---- | R0=10 R1=0 R2=0 R3=0 | Z=1 N=0 C=0 | INTR=off pend=0
+  tick=   3 | state=DECODE    | PC=0x1320 | IR=0x1000020C | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
 
-  tick=12893 | PC=0x165C | IF=1658 ID=---- EX=---- WB=1650 | R0=10 R1=0 R2=0 R3=0 | Z=1 N=0 C=0 | INTR=off pend=0
+  tick=   4 | state=EXEC      | PC=0x1324 | IR=0x1000020C | R0=524 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   5 | state=WB        | PC=0x1324 | IR=0x1000020C | R0=524 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=  80 | state=WAIT_MEM  | PC=0x02FC | IR=0x91000000 | R0=4294967295 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=on pend=0
+
+  tick=  75 | INTR accepted -> PC=0x02F8 depth=1
+
+  tick=18115 | state=FETCH2    | PC=0x166C | IR=0x01000000 | R0=10 R1=0 R2=0 R3=0 | Z=1 N=0 C=0 | INTR=off pend=0
+
+  tick=18116 | state=DECODE    | PC=0x166C | IR=0x01000000 | R0=10 R1=0 R2=0 R3=0 | Z=1 N=0 C=0 | INTR=off pend=0
 
   '
-ticks_no_pipeline: 18016

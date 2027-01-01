@@ -6,32 +6,32 @@ input_schedule: 'Hello
 expected_output: 'Hello
 
   '
-expected_ticks: 6086
+expected_ticks: 6265
 expected_interrupts: 7
 machine_code: bin/cat.bin
-listing_excerpt: '0x136C - 0x10100000 - LDI
+listing_excerpt: '0x1374 - 0x10100000 - LDI
 
-  0x1370 - 0x17010000 - MOV
+  0x1378 - 0x17010000 - MOV
 
-  0x1374 - 0x38000000 - CMPI
+  0x137C - 0x38000000 - CMPI
 
-  0x1378 - 0x41001384 - JZ
+  0x1380 - 0x4100138C - JZ
 
-  0x137C - 0x10000000 - LDI
+  0x1384 - 0x10000000 - LDI
 
-  0x1380 - 0x40001398 - JMP
+  0x1388 - 0x400013A0 - JMP
 
-  0x1384 - 0x110005FC - LD
+  0x138C - 0x110005FC - LD
 
-  0x1388 - 0x51000001 - OUT
+  0x1390 - 0x51000001 - OUT
 
-  0x138C - 0x470003A4 - CALL
+  0x1394 - 0x470003A4 - CALL
 
-  0x1390 - 0x130005FC - ST
+  0x1398 - 0x130005FC - ST
 
-  0x1394 - 0x4000135C - JMP
+  0x139C - 0x40001364 - JMP
 
-  0x1398 - 0x01000000 - HALT
+  0x13A0 - 0x01000000 - HALT
 
   '
 dmem_excerpt: '0x00108 - 0x0000000A
@@ -45,13 +45,22 @@ dmem_excerpt: '0x00108 - 0x0000000A
   0x0013C - 0x00000031
 
   '
-log_excerpt: 'tick=    1 | PC=0x131C | IF=1318 ID=---- EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+log_excerpt: 'tick=   1 | state=FETCH1    | PC=0x1320 | IR=0x00000000 | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
 
-  tick=    2 | PC=0x1320 | IF=131C ID=1318 EX=---- WB=---- | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+  tick=   2 | state=FETCH2    | PC=0x1320 | IR=0x100001FC | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
 
-  tick= 6085 | PC=0x13A0 | IF=139C ID=1398 EX=---- WB=1380 | R0=0 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+  tick=   3 | state=DECODE    | PC=0x1320 | IR=0x100001FC | R0=0 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
 
-  tick= 6086 | PC=0x13A0 | IF=139C ID=---- EX=---- WB=---- | R0=0 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+  tick=   4 | state=EXEC      | PC=0x1324 | IR=0x100001FC | R0=508 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=   5 | state=WB        | PC=0x1324 | IR=0x100001FC | R0=508 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=  80 | state=WAIT_MEM  | PC=0x02FC | IR=0x91000000 | R0=4294967295 R1=0 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=on pend=0
+
+  tick=  75 | INTR accepted -> PC=0x02F8 depth=1
+
+  tick=6264 | state=FETCH2    | PC=0x13A0 | IR=0x01000000 | R0=0 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
+
+  tick=6265 | state=DECODE    | PC=0x13A0 | IR=0x01000000 | R0=0 R1=1 R2=0 R3=0 | Z=0 N=0 C=0 | INTR=off pend=0
 
   '
-ticks_no_pipeline: 6265

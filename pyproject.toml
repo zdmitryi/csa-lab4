@@ -1,7 +1,7 @@
 [project]
 name = "csa-lab4"
 version = "1.0.0"
-description = "Лабораторная работа 4: Lisp -> CISC-процессор (trap, port, POLY, pipeline)"
+description = "Лабораторная работа 4: Lisp -> CISC-процессор (trap, port, POLY)"
 requires-python = ">=3.11"
 
 [tool.ruff]

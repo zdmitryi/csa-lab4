@@ -207,7 +207,7 @@ def run_test(yaml_file: str, tmpdir: str, update_code: bool = False) -> bool:
     ticks, intr, overrun = parse_stats(result.stderr)
     if ticks is not None:
         expected_ticks = test.get("expected_ticks")
-        extra = f" (лимит {expected_ticks})" if expected_ticks else ""
+        extra = f" (ожидалось {expected_ticks})" if expected_ticks else ""
         print(f"Тактов: {ticks}{extra}")
     if intr is not None:
         print(f"Прерываний: {intr}, переполнений входа: {overrun}")
@@ -224,6 +224,27 @@ def run_test(yaml_file: str, tmpdir: str, update_code: bool = False) -> bool:
             if line.strip() and line not in log_text:
                 print(f"{FAIL} ТЕСТ ПРОВАЛЕН: в журнале нет строки {line!r}")
                 return False
+        ticks_seen = [
+            int(m.group(1))
+            for m in (
+                re.match(r"tick=\s*(\d+) \| state=", line)
+                for line in log_text.splitlines()
+            )
+            if m
+        ]
+        if ticks_seen != list(range(1, len(ticks_seen) + 1)):
+            print(
+                f"{FAIL} ТЕСТ ПРОВАЛЕН: журнал не потактовый "
+                f"(строк {len(ticks_seen)}, ожидалась непрерывная нумерация тактов)"
+            )
+            return False
+        expected_ticks = test.get("expected_ticks")
+        if expected_ticks is not None and len(ticks_seen) != expected_ticks:
+            print(
+                f"{FAIL} ТЕСТ ПРОВАЛЕН: тактов в журнале {len(ticks_seen)}, "
+                f"ожидалось {expected_ticks}"
+            )
+            return False
 
     dmem_excerpt = test.get("dmem_excerpt")
     if dmem_excerpt:
@@ -241,61 +262,9 @@ def run_test(yaml_file: str, tmpdir: str, update_code: bool = False) -> bool:
                 print(f"{FAIL} ТЕСТ ПРОВАЛЕН: в stderr нет строки {line!r}")
                 return False
 
-    mc_log_excerpt = test.get("mc_log_excerpt")
-    ticks_no_pipeline = test.get("ticks_no_pipeline")
-    if mc_log_excerpt:
-        mc_log_path = os.path.join(tmpdir, f"{name}.mc.log")
-        mc_cmd = [
-            sys.executable,
-            os.path.join(HERE, "machine.py"),
-            bin_path,
-            "--no-pipeline",
-            "--log",
-            mc_log_path,
-        ]
-        if schedule_path:
-            mc_cmd += ["--schedule", schedule_path]
-        mc = subprocess.run(
-            mc_cmd,
-            check=False,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            cwd=HERE,
-            env=ENV,
-        )
-        if mc.returncode != 0:
-            print(f"{FAIL} ТЕСТ ПРОВАЛЕН: ошибка многотактной модели:\n{mc.stderr}")
-            return False
-        with open(mc_log_path, encoding="utf-8") as mf:
-            mc_log_text = mf.read()
-        for line in mc_log_excerpt.splitlines():
-            if line.strip() and line not in mc_log_text:
-                print(f"{FAIL} ТЕСТ ПРОВАЛЕН: в журнале нет строки {line!r}")
-                return False
-        ticks_seen = [
-            int(m.group(1))
-            for m in (
-                re.match(r"tick=\s*(\d+)", line) for line in mc_log_text.splitlines()
-            )
-            if m
-        ]
-        if ticks_seen != list(range(1, len(ticks_seen) + 1)):
-            print(
-                f"{FAIL} ТЕСТ ПРОВАЛЕН: журнал не потактовый "
-                f"(строк {len(ticks_seen)}, ожидалась непрерывная нумерация тактов)"
-            )
-            return False
-        if ticks_no_pipeline is not None and len(ticks_seen) != ticks_no_pipeline:
-            print(
-                f"{FAIL} ТЕСТ ПРОВАЛЕН: тактов в журнале {len(ticks_seen)}, "
-                f"ожидалось {ticks_no_pipeline}"
-            )
-            return False
     expected_ticks = test.get("expected_ticks")
-    if expected_ticks and ticks is not None and ticks > expected_ticks:
-        print(f"{FAIL} ТЕСТ ПРОВАЛЕН: превышен лимит тактов")
+    if expected_ticks is not None and ticks is not None and ticks != expected_ticks:
+        print(f"{FAIL} ТЕСТ ПРОВАЛЕН: тактов {ticks}, ожидалось {expected_ticks}")
         return False
 
     expected_intr = test.get("expected_interrupts")
@@ -310,42 +279,6 @@ def run_test(yaml_file: str, tmpdir: str, update_code: bool = False) -> bool:
             f"ожидалось {expected_overrun}"
         )
         return False
-
-    if ticks_no_pipeline is not None:
-        slow_cmd = [
-            sys.executable,
-            os.path.join(HERE, "machine.py"),
-            bin_path,
-            "--no-pipeline",
-        ]
-        if schedule_path:
-            slow_cmd += ["--schedule", schedule_path]
-        slow = subprocess.run(
-            slow_cmd,
-            check=False,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            cwd=HERE,
-            env=ENV,
-        )
-        if slow.returncode != 0:
-            print(f"{FAIL} ТЕСТ ПРОВАЛЕН: ошибка многотактной модели:\n{slow.stderr}")
-            return False
-        slow_ticks, _, _ = parse_stats(slow.stderr)
-        if slow.stdout != expected:
-            print(f"{FAIL} ТЕСТ ПРОВАЛЕН: многотактная модель дала {slow.stdout!r}")
-            return False
-        print(f"Многотактная модель: {slow_ticks} тактов")
-        if ticks is not None and slow_ticks is not None:
-            if ticks >= slow_ticks:
-                print(
-                    f"{FAIL} ТЕСТ ПРОВАЛЕН: конвейер не быстрее "
-                    f"({ticks} >= {slow_ticks})"
-                )
-                return False
-            print(f"Ускорение: {slow_ticks / ticks:.2f}x")
 
     print(f"{OK} ТЕСТ ПРОЙДЕН")
     return True
